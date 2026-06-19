@@ -46,14 +46,14 @@ export default function Home() {
     () => [
       { label: t.metrics.api, value: t.status[status], icon: Activity },
       {
-        label: t.metrics.provider,
-        value: health?.minimax_mode === "real_ready" ? t.status.realReady : t.status.mock,
+        label: t.metrics.engine,
+        value: health?.engine_mode === "production_ready" ? t.status.realReady : t.status.sandbox,
         icon: BrainCircuit
       },
       { label: t.metrics.capabilities, value: String(capabilities.length), icon: Boxes },
       { label: t.metrics.tasks, value: String(tasks.length), icon: ListChecks }
     ],
-    [capabilities.length, health?.minimax_mode, status, tasks.length, t]
+    [capabilities.length, health?.engine_mode, status, tasks.length, t]
   );
 
   return (

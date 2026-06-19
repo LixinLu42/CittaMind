@@ -85,28 +85,28 @@ $requiredFiles = @(
     "pnpm-workspace.yaml",
     "docs\architecture.md",
     "docs\roadmap.md",
-    "docs\cc-mini-integration.md",
-    "docs\minimax-token-plan.md",
+    "docs\runtime-integration.md",
+    "docs\capability-token-plan.md",
     "frontend\package.json",
     "frontend\src\app\page.tsx",
     "backend\app\main.py",
-    "backend\app\adapters\cc_mini\client.py",
-    "backend\app\adapters\minimax\client.py",
-    "integration\cc_mini_wrapper\runner.py",
-    "patches\cc-mini\README.md"
+    "backend\app\adapters\engineering_runtime\client.py",
+    "backend\app\adapters\capability_engine\client.py",
+    "integration\runtime_wrapper\runner.py",
+    "patches\runtime\README.md"
 )
 
 foreach ($file in $requiredFiles) {
     Test-RequiredFile $file
 }
 
-Add-Check "vendor/cc-mini exists" (Test-Path (Join-Path $Root "vendor\cc-mini"))
+Add-Check "local runtime copy exists" (Test-Path (Join-Path $Root "vendor\cc-mini"))
 
 if (Test-Path $SourceCcMini) {
     $actualDigest = Get-TreeDigest $SourceCcMini
-    Add-Check "F:\code\cc-mini-main unchanged" ($actualDigest -eq $ExpectedSourceDigest) "digest=$actualDigest"
+    Add-Check "source runtime unchanged" ($actualDigest -eq $ExpectedSourceDigest) "digest=$actualDigest"
 } else {
-    Add-Check "F:\code\cc-mini-main unchanged" $false "source path missing"
+    Add-Check "source runtime unchanged" $false "source path missing"
 }
 
 $env:PYTHONPATH = $Root

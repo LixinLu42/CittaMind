@@ -1,1 +1,1 @@
-"""Integration wrappers for external and vendored runtimes."""
+"""Integration wrappers for external and local runtimes."""

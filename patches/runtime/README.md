@@ -1,6 +1,6 @@
-# cc-mini Patch Log
+# Runtime Patch Log
 
-No patches have been applied to `vendor/cc-mini` for the local MVP.
+No patches have been applied to the private runtime copy for the local MVP.
 
 If a future change is unavoidable, record:
 

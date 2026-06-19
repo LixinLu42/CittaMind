@@ -31,6 +31,22 @@ def _env_bool(name: str, default: bool = False) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _first_env(*names: str, default: str = "") -> str:
+    for name in names:
+        value = os.getenv(name)
+        if value:
+            return value
+    return default
+
+
+def _first_env_bool(*names: str, default: bool = False) -> bool:
+    for name in names:
+        value = os.getenv(name)
+        if value is not None:
+            return value.strip().lower() in {"1", "true", "yes", "on"}
+    return default
+
+
 @dataclass(frozen=True)
 class Settings:
     project_name: str = "CittaMind"
@@ -41,17 +57,17 @@ class Settings:
         "http://127.0.0.1:3100",
         "http://localhost:3100",
     )
-    minimax_api_key: str = ""
-    minimax_group_id: str = ""
-    minimax_base_url: str = "https://api.minimax.io"
-    minimax_default_model: str = "MiniMax-M3"
-    minimax_enable_real_calls: bool = False
-    cc_mini_vendor_path: Path = PROJECT_DIR / "vendor" / "cc-mini"
+    engine_api_key: str = ""
+    engine_group_id: str = ""
+    engine_base_url: str = ""
+    engine_default_model: str = "cittamind-default"
+    live_engine_enabled: bool = False
+    local_runtime_path: Path = PROJECT_DIR / "vendor"
     data_dir: Path = PROJECT_DIR / "backend" / "app" / "data"
 
     @property
-    def minimax_configured(self) -> bool:
-        return bool(self.minimax_api_key)
+    def live_engine_configured(self) -> bool:
+        return bool(self.engine_api_key)
 
 
 @lru_cache(maxsize=1)
@@ -61,13 +77,13 @@ def get_settings() -> Settings:
     backend_host = os.getenv("BACKEND_HOST", "127.0.0.1")
     backend_port = int(os.getenv("BACKEND_PORT", "8100"))
     frontend_port = int(os.getenv("FRONTEND_PORT", "3100"))
-    base_url = os.getenv("MINIMAX_BASE_URL", "https://api.minimax.io").rstrip("/")
-    default_model = os.getenv("MINIMAX_DEFAULT_MODEL") or "MiniMax-M3"
-    vendor_path = Path(os.getenv("CC_MINI_VENDOR_PATH", "./vendor/cc-mini"))
+    base_url = _first_env("CITTAMIND_ENGINE_BASE_URL").rstrip("/")
+    default_model = _first_env("CITTAMIND_ENGINE_DEFAULT_MODEL", default="cittamind-default")
+    runtime_path = Path(_first_env("CITTAMIND_LOCAL_RUNTIME_PATH", default="./vendor"))
     data_dir = Path(os.getenv("CITTAMIND_DATA_DIR", "./backend/app/data"))
 
-    if not vendor_path.is_absolute():
-        vendor_path = PROJECT_DIR / vendor_path
+    if not runtime_path.is_absolute():
+        runtime_path = PROJECT_DIR / runtime_path
     if not data_dir.is_absolute():
         data_dir = PROJECT_DIR / data_dir
 
@@ -79,11 +95,11 @@ def get_settings() -> Settings:
             f"http://127.0.0.1:{frontend_port}",
             f"http://localhost:{frontend_port}",
         ),
-        minimax_api_key=os.getenv("MINIMAX_API_KEY", ""),
-        minimax_group_id=os.getenv("MINIMAX_GROUP_ID", ""),
-        minimax_base_url=base_url,
-        minimax_default_model=default_model,
-        minimax_enable_real_calls=_env_bool("MINIMAX_ENABLE_REAL_CALLS", False),
-        cc_mini_vendor_path=vendor_path,
+        engine_api_key=_first_env("CITTAMIND_ENGINE_API_KEY"),
+        engine_group_id=_first_env("CITTAMIND_ENGINE_GROUP_ID"),
+        engine_base_url=base_url,
+        engine_default_model=default_model,
+        live_engine_enabled=_first_env_bool("CITTAMIND_ENABLE_LIVE_ENGINE", default=False),
+        local_runtime_path=runtime_path,
         data_dir=data_dir,
     )

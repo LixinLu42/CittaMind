@@ -15,7 +15,7 @@ python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8100 --reload
 - `GET /api/capabilities`
 - `POST /api/chat`
 - `GET /api/tasks`
-- `POST /api/minimax/{capability}`
+- `POST /api/capability/{capability}`
 - `POST /api/research/web`
 
-MiniMax and cc-mini calls default to mock mode unless real provider calls are explicitly enabled through local environment variables.
+CittaMind capability calls default to sandbox mode unless live execution is explicitly enabled through local environment variables.

@@ -1,1 +1,0 @@
-"""MiniMax adapter package."""

@@ -24,16 +24,16 @@ class HealthResponse(BaseModel):
     status: str = "ok"
     service: str = "CittaMind"
     version: str = "0.1.0"
-    minimax_configured: bool
-    minimax_mode: str
-    cc_mini_mode: str = "vendored_mock"
+    live_engine_available: bool
+    engine_mode: str
+    runtime_mode: str = "sandbox"
 
 
 class Capability(BaseModel):
     id: CapabilityId
     name: str
     description: str
-    provider: str
+    engine: str
     mode: str
 
 
@@ -62,8 +62,8 @@ class ChatResponse(BaseModel):
     task_id: str
     session_id: str
     tool_traces: list[ToolTrace]
-    model_provider: str = "minimax_mock"
-    cc_mini_mode: str = "vendored_mock"
+    engine_mode: str = "sandbox"
+    runtime_mode: str = "sandbox"
 
 
 class Task(BaseModel):
@@ -83,12 +83,12 @@ class TasksResponse(BaseModel):
 class CapabilityRunRequest(BaseModel):
     prompt: str = Field(..., min_length=1)
     inputs: dict[str, Any] = Field(default_factory=dict)
-    use_real_provider: bool = False
+    use_live_engine: bool = False
 
 
 class CapabilityRunResponse(BaseModel):
     capability: str
-    provider: str
+    engine: str
     mode: str
     result: dict[str, Any]
     tool_traces: list[ToolTrace] = Field(default_factory=list)
@@ -96,12 +96,12 @@ class CapabilityRunResponse(BaseModel):
 
 class WebResearchRequest(BaseModel):
     query: str = Field(..., min_length=1)
-    use_real_provider: bool = False
+    use_live_engine: bool = False
 
 
 class WebResearchResponse(BaseModel):
     query: str
-    provider: str
+    engine: str
     mode: str
     results: list[dict[str, Any]]
     tool_traces: list[ToolTrace] = Field(default_factory=list)

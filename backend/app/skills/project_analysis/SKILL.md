@@ -5,4 +5,4 @@ Use this skill to inspect a repository structure, summarize architecture, or pla
 Current MVP behavior:
 
 - Produces mock analysis traces.
-- Keeps source reads and future cc-mini execution behind adapter boundaries.
+- Keeps source reads and future local runtime execution behind adapter boundaries.

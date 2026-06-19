@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app.config import get_settings
-from backend.app.routes import capabilities, chat, health, minimax, research, tasks
+from backend.app.routes import capabilities, capability, chat, health, research, tasks
 
 
 settings = get_settings()
@@ -12,7 +12,7 @@ settings = get_settings()
 app = FastAPI(
     title="CittaMind API",
     version="0.1.0",
-    description="Local MVP backend for cc-mini and MiniMax capability orchestration.",
+    description="Local MVP backend for CittaMind capability orchestration.",
 )
 
 app.add_middleware(
@@ -27,7 +27,7 @@ app.include_router(health.router)
 app.include_router(capabilities.router)
 app.include_router(chat.router)
 app.include_router(tasks.router)
-app.include_router(minimax.router)
+app.include_router(capability.router)
 app.include_router(research.router)
 
 

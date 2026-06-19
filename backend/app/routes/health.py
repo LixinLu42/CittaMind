@@ -12,6 +12,6 @@ router = APIRouter(prefix="/api", tags=["health"])
 async def health() -> HealthResponse:
     settings = get_settings()
     return HealthResponse(
-        minimax_configured=settings.minimax_configured,
-        minimax_mode="real_ready" if settings.minimax_enable_real_calls else "mock",
+        live_engine_available=settings.live_engine_configured,
+        engine_mode="production_ready" if settings.live_engine_enabled else "sandbox",
     )

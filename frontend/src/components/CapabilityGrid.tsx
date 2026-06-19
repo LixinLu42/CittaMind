@@ -59,6 +59,7 @@ export function CapabilityGrid({
     const response = await api.chat(prompt);
     onTrace(response.tool_traces);
   };
+  const modeLabel = (mode: string) => (mode === "production_ready" || mode === "production" ? copy.status.realReady : copy.status.sandbox);
 
   return (
     <section className="panel capability-panel" id="capabilities">
@@ -81,7 +82,7 @@ export function CapabilityGrid({
                 <article className="capability-card" key={capability.id}>
                   <div className="capability-top">
                     <Icon aria-hidden="true" size={22} />
-                    <span className="tag">{capability.mode}</span>
+                    <span className="tag">{modeLabel(capability.mode)}</span>
                   </div>
                   <h3>{copy.capabilities.names[copyKey]}</h3>
                   <p>{copy.capabilities.descriptions[copyKey]}</p>

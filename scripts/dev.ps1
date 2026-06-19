@@ -43,7 +43,7 @@ function Copy-CcMiniVendor {
     }
 
     if (-not (Test-Path $SourceCcMini)) {
-        throw "cc-mini source path not found: $SourceCcMini"
+        throw "Local runtime source path not found."
     }
 
     New-Item -ItemType Directory -Force -Path $VendorCcMini | Out-Null
@@ -52,7 +52,7 @@ function Copy-CcMiniVendor {
 
     & robocopy $SourceCcMini $VendorCcMini /E /XD $excludeDirs /XF $excludeFiles /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -gt 7) {
-        throw "Failed to copy cc-mini into vendor/cc-mini. robocopy exit code: $LASTEXITCODE"
+        throw "Failed to copy local runtime. robocopy exit code: $LASTEXITCODE"
     }
 }
 

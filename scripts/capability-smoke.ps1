@@ -13,17 +13,17 @@ function Resolve-Python {
     throw "python not found"
 }
 
-Write-Host "Running MiniMax adapter smoke checks in safe mock mode..."
+Write-Host "Running capability engine smoke checks in safe sandbox mode..."
 
 $code = @'
 import asyncio
 
-from backend.app.adapters.minimax.client import MiniMaxClient
+from backend.app.adapters.capability_engine.client import CapabilityEngineClient
 from backend.app.config import get_settings
 
 
 async def main() -> None:
-    client = MiniMaxClient(get_settings())
+    client = CapabilityEngineClient(get_settings())
     results = [
         await client.chat("hello"),
         await client.vision("describe image"),
@@ -31,10 +31,10 @@ async def main() -> None:
         await client.video_generation("workflow"),
         await client.speech("status"),
         await client.music("focus"),
-        await client.web_research("MiniMax API"),
+        await client.web_research("commercial agent platform"),
     ]
     print([item["capability"] for item in results])
-    assert all(item["mode"] == "mock" for item in results)
+    assert all(item["mode"] == "sandbox" for item in results)
 
 
 asyncio.run(main())
@@ -43,4 +43,4 @@ asyncio.run(main())
 $Python = Resolve-Python
 $code | & $Python -
 
-Write-Host "MiniMax mock smoke checks passed."
+Write-Host "Capability engine sandbox smoke checks passed."

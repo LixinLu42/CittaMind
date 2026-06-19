@@ -4,16 +4,16 @@ export type HealthResponse = {
   status: string;
   service: string;
   version: string;
-  minimax_configured: boolean;
-  minimax_mode: string;
-  cc_mini_mode: string;
+  live_engine_available: boolean;
+  engine_mode: string;
+  runtime_mode: string;
 };
 
 export type Capability = {
   id: string;
   name: string;
   description: string;
-  provider: string;
+  engine: string;
   mode: string;
 };
 
@@ -32,8 +32,8 @@ export type ChatResponse = {
   task_id: string;
   session_id: string;
   tool_traces: ToolTrace[];
-  model_provider: string;
-  cc_mini_mode: string;
+  engine_mode: string;
+  runtime_mode: string;
 };
 
 export type Task = {
@@ -70,13 +70,13 @@ export const api = {
       body: JSON.stringify({ message })
     }),
   runCapability: (capability: string, prompt: string) =>
-    request<{ tool_traces: ToolTrace[]; result: Record<string, unknown>; mode: string }>(`/api/minimax/${capability}`, {
+    request<{ tool_traces: ToolTrace[]; result: Record<string, unknown>; mode: string }>(`/api/capability/${capability}`, {
       method: "POST",
-      body: JSON.stringify({ prompt, use_real_provider: false })
+      body: JSON.stringify({ prompt, use_live_engine: false })
     }),
   webResearch: (query: string) =>
     request<{ tool_traces: ToolTrace[]; results: Array<Record<string, unknown>> }>("/api/research/web", {
       method: "POST",
-      body: JSON.stringify({ query, use_real_provider: false })
+      body: JSON.stringify({ query, use_live_engine: false })
     })
 };

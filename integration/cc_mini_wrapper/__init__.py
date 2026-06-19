@@ -1,1 +1,0 @@
-"""cc-mini wrapper boundary."""

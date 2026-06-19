@@ -4,15 +4,15 @@
 
 - Project skeleton.
 - Frontend and backend connectivity.
-- Mock Agent response.
-- MiniMax capability entry points.
-- Vendored cc-mini copy.
-- cc-mini wrapper placeholder.
+- Sandbox Agent response.
+- Capability entry points.
+- Private runtime copy.
+- Local runtime wrapper placeholder.
 
-## Phase 2: Real Capability Integration
+## Phase 2: Live Capability Integration
 
-- Execute vendored cc-mini locally through the wrapper.
-- Connect MiniMax chat, vision, and image generation.
+- Execute the local engineering runtime through the wrapper.
+- Connect chat, vision, image generation, video generation, speech, and music through live capability contracts.
 - Add task history.
 - Add project management primitives.
 
