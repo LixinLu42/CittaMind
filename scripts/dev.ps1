@@ -79,7 +79,7 @@ Write-Host "Backend:  http://$BackendHost`:$BackendPort"
 Write-Host "Frontend: http://127.0.0.1:$FrontendPort"
 
 $backendCommand = "cd `"$Root`"; `"$Python`" -m uvicorn backend.app.main:app --host $BackendHost --port $BackendPort --reload"
-$frontendCommand = "cd `"$Root`"; `"$PnpmExe`" $($PnpmArgs -join ' ') --dir frontend exec next dev --hostname 127.0.0.1 --port $FrontendPort"
+$frontendCommand = "cd `"$Root`"; `"$PnpmExe`" $($PnpmArgs -join ' ') --filter @cittamind/frontend exec next dev --hostname 127.0.0.1 --port $FrontendPort"
 
 Start-Process powershell -WindowStyle Hidden -ArgumentList "-NoExit", "-Command", $backendCommand
 Start-Process powershell -WindowStyle Hidden -ArgumentList "-NoExit", "-Command", $frontendCommand
