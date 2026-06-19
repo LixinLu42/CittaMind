@@ -1,0 +1,1 @@
+"""cc-mini adapter package."""
