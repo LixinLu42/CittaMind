@@ -5,21 +5,24 @@ export const dictionaries = {
     languageLabel: "语言",
     languageChinese: "中文",
     languageEnglish: "EN",
+    common: {
+      close: "关闭"
+    },
     nav: {
-      workspace: "工作台",
+      workspace: "对话",
       tasks: "任务",
       capabilities: "能力",
       traces: "追踪"
     },
     header: {
-      eyebrow: "商业化 AI Agent 工作台",
-      title: "智能运营中枢",
-      subtitle: "统一调度企业级多模态能力，面向团队任务执行、项目自动化和 AI 工作流编排。"
+      eyebrow: "CittaMind",
+      title: "今天想完成什么？",
+      subtitle: "描述目标，选择需要的能力，然后开始。"
     },
     status: {
       connecting: "连接中",
       online: "在线",
-      unavailable: "后端未连接",
+      unavailable: "服务未连接",
       sandbox: "沙盒验证",
       realReady: "生产通道就绪"
     },
@@ -30,18 +33,21 @@ export const dictionaries = {
       tasks: "任务记录"
     },
     chat: {
-      title: "对话执行",
+      title: "新对话",
       ready: "就绪",
-      running: "执行中",
-      initial: "CittaMind 已进入本地 MVP 模式。输入任务后，可以看到智能能力、任务编排与工具链路的执行追踪。",
-      starter: "帮我规划一个商业化 AI Agent 工作流，并触发网页研究与多模态能力入口。",
+      running: "处理中",
+      initial: "我可以协助对话、研究、创作和项目执行。",
+      starter: "",
+      placeholder: "给 CittaMind 发送消息",
+      tools: "选择能力",
       send: "发送",
-      inputLabel: "输入任务",
-      backendDown: "后端暂时不可用，请确认 8100 端口已启动。",
-      agentCompleted: (taskId: string) => `任务已提交并完成本地编排。任务编号：${taskId}。当前通过沙盒能力验证链路，生产通道可在本地配置中开启。`
+      inputLabel: "输入消息",
+      backendDown: "服务暂时不可用，请稍后重试。",
+      agentCompleted: (taskId: string) => `任务已完成，编号 ${taskId}。`,
+      capabilityCompleted: (name: string) => `${name}已完成。`
     },
     tasks: {
-      title: "任务面板",
+      title: "任务",
       refresh: "刷新任务",
       empty: "暂无任务记录",
       completed: "已完成",
@@ -50,14 +56,16 @@ export const dictionaries = {
       failed: "失败"
     },
     traces: {
-      title: "工具追踪",
-      empty: "运行一次对话或能力后，这里会展示工具调用链路。",
-      count: (count: number) => `${count} 条追踪`
+      title: "执行追踪",
+      empty: "完成一次对话或能力调用后，这里会显示执行记录。",
+      step: "能力执行",
+      completed: "执行完成",
+      count: (count: number) => `${count} 条记录`
     },
     capabilities: {
-      title: "能力矩阵",
-      active: (count: number) => `${count} 个入口`,
-      empty: "正在等待能力元数据。",
+      title: "选择能力",
+      active: (count: number) => `${count} 个能力`,
+      empty: "能力正在加载。",
       run: "运行",
       names: {
         chat: "智能对话",
@@ -71,18 +79,18 @@ export const dictionaries = {
         web_research: "网页研究"
       },
       descriptions: {
-        chat: "面向任务分解、知识问答和工作流编排的统一对话入口。",
-        vision: "面向图像理解、页面识别和多模态分析的能力入口。",
-        image_generation: "面向产品图、概念图和运营素材的生图能力入口。",
-        video_generation: "面向营销短片、流程演示和自动化视频生成的能力入口。",
-        speech: "面向播报、助手语音和内容分发的语音合成入口。",
-        music: "面向品牌音频、氛围音乐和多媒体内容的音乐生成入口。",
-        coding_agent: "面向代码理解、实现规划和项目维护的工程智能入口。",
-        project_automation: "面向项目执行、任务追踪和内部流程自动化的工作流入口。",
-        web_research: "面向信息检索、资料收集和竞品研究的搜索能力入口。"
+        chat: "任务分解、知识问答与工作流编排。",
+        vision: "图像理解、页面识别与多模态分析。",
+        image_generation: "产品图、概念图与运营素材生成。",
+        video_generation: "营销短片与流程演示生成。",
+        speech: "播报、助手语音与内容分发。",
+        music: "品牌音频与多媒体音乐生成。",
+        coding_agent: "代码理解、实现规划与项目维护。",
+        project_automation: "项目执行、任务追踪与流程自动化。",
+        web_research: "信息检索、资料收集与竞品研究。"
       },
       prompts: {
-        chat: "总结 CittaMind 商业化工作台的能力编排链路。",
+        chat: "总结 CittaMind 的能力编排链路。",
         vision: "分析一张项目架构截图可能包含的信息。",
         image_generation: "生成一个商业 AI 工作台的产品视觉概念。",
         video_generation: "生成一个项目自动化流程演示短视频概念。",
@@ -90,7 +98,7 @@ export const dictionaries = {
         music: "生成一段适合编码与项目自动化场景的专注音乐提示词。",
         coding_agent: "检查代码库并提出安全的实现计划。",
         project_automation: "为本地 MVP 验证创建一个任务工作流。",
-        web_research: "搜索商业化 Agent 产品的接入要点与市场表达方式。"
+        web_research: "研究商业化 Agent 产品的市场表达方式。"
       }
     }
   },
@@ -98,43 +106,49 @@ export const dictionaries = {
     languageLabel: "Language",
     languageChinese: "中文",
     languageEnglish: "EN",
+    common: {
+      close: "Close"
+    },
     nav: {
-      workspace: "Workspace",
+      workspace: "Chat",
       tasks: "Tasks",
-      capabilities: "Capabilities",
-      traces: "Traces"
+      capabilities: "Tools",
+      traces: "Activity"
     },
     header: {
-      eyebrow: "Commercial AI Agent Workspace",
-      title: "Operations Console",
-      subtitle: "A unified workspace for enterprise multimodal capabilities, task execution, project automation, and AI workflows."
+      eyebrow: "CittaMind",
+      title: "What would you like to accomplish?",
+      subtitle: "Describe the goal, choose a capability, and begin."
     },
     status: {
       connecting: "Connecting",
       online: "Online",
-      unavailable: "Backend offline",
+      unavailable: "Service offline",
       sandbox: "Sandbox",
       realReady: "Production ready"
     },
     metrics: {
       api: "API Status",
       engine: "Intelligence Engine",
-      capabilities: "Capability Entrypoints",
-      tasks: "Task Records"
+      capabilities: "Capabilities",
+      tasks: "Tasks"
     },
     chat: {
-      title: "Chat Execution",
+      title: "New chat",
       ready: "Ready",
-      running: "Running",
-      initial: "CittaMind is running in local MVP mode. Send a task to inspect intelligent capabilities, orchestration, and tool traces.",
-      starter: "Plan a commercial AI Agent workflow and trigger web research plus multimodal capability routing.",
+      running: "Working",
+      initial: "I can help with conversation, research, creation, and project execution.",
+      starter: "",
+      placeholder: "Message CittaMind",
+      tools: "Choose a capability",
       send: "Send",
-      inputLabel: "Task input",
-      backendDown: "Backend is not reachable. Check that port 8100 is running.",
-      agentCompleted: (taskId: string) => `Task completed through local orchestration. Task ID: ${taskId}. Sandbox capabilities validate the flow; production channels can be enabled in local configuration.`
+      inputLabel: "Message input",
+      backendDown: "The service is temporarily unavailable. Please try again.",
+      agentCompleted: (taskId: string) => `Task completed. ID: ${taskId}.`,
+      capabilityCompleted: (name: string) => `${name} completed.`
     },
     tasks: {
-      title: "Task Panel",
+      title: "Tasks",
       refresh: "Refresh tasks",
       empty: "No task records yet",
       completed: "Completed",
@@ -143,14 +157,16 @@ export const dictionaries = {
       failed: "Failed"
     },
     traces: {
-      title: "Tool Trace",
-      empty: "Run chat or a capability to inspect tool traces.",
-      count: (count: number) => `${count} traces`
+      title: "Activity",
+      empty: "Complete a chat or capability call to see execution activity.",
+      step: "Capability execution",
+      completed: "Completed",
+      count: (count: number) => `${count} records`
     },
     capabilities: {
-      title: "Capability Matrix",
-      active: (count: number) => `${count} entries`,
-      empty: "Waiting for capability metadata.",
+      title: "Choose a capability",
+      active: (count: number) => `${count} capabilities`,
+      empty: "Capabilities are loading.",
       run: "Run",
       names: {
         chat: "Chat",
@@ -164,18 +180,18 @@ export const dictionaries = {
         web_research: "Web Research"
       },
       descriptions: {
-        chat: "Unified entrypoint for task planning, knowledge work, and workflow orchestration.",
-        vision: "Capability entrypoint for image understanding, screen analysis, and multimodal reasoning.",
-        image_generation: "Image generation entrypoint for product visuals, concepts, and operations assets.",
-        video_generation: "Video generation entrypoint for marketing clips and workflow demos.",
-        speech: "Speech synthesis entrypoint for narration, assistant voice, and content distribution.",
-        music: "Music generation entrypoint for brand audio and multimedia content.",
-        coding_agent: "Engineering intelligence entrypoint for code understanding, implementation planning, and project maintenance.",
-        project_automation: "Workflow entrypoint for project execution, task tracking, and internal automation.",
-        web_research: "Search boundary for research, source gathering, and competitive analysis."
+        chat: "Task planning, knowledge work, and workflow orchestration.",
+        vision: "Image understanding, screen analysis, and multimodal reasoning.",
+        image_generation: "Product visuals, concepts, and operations assets.",
+        video_generation: "Marketing clips and workflow demos.",
+        speech: "Narration, assistant voice, and content distribution.",
+        music: "Brand audio and multimedia music generation.",
+        coding_agent: "Code understanding, implementation planning, and maintenance.",
+        project_automation: "Project execution, task tracking, and automation.",
+        web_research: "Research, source gathering, and competitive analysis."
       },
       prompts: {
-        chat: "Summarize the CittaMind commercial workspace orchestration flow.",
+        chat: "Summarize the CittaMind capability orchestration flow.",
         vision: "Analyze what a project architecture screenshot might contain.",
         image_generation: "Generate a product visual concept for a commercial AI workspace.",
         video_generation: "Generate a short video concept for automated project execution.",
@@ -183,7 +199,7 @@ export const dictionaries = {
         music: "Create a focus music prompt for coding and project automation.",
         coding_agent: "Inspect a codebase and propose a safe implementation plan.",
         project_automation: "Create a task workflow for local MVP verification.",
-        web_research: "Search for commercial Agent product integration considerations and market positioning."
+        web_research: "Research market positioning for commercial Agent products."
       }
     }
   }
