@@ -12,6 +12,7 @@ import {
   Workflow
 } from "lucide-react";
 import { api, type Capability, type ToolTrace } from "../lib/api";
+import type { AppCopy } from "../lib/i18n";
 
 const icons: Record<string, typeof Bot> = {
   chat: Bot,
@@ -25,70 +26,68 @@ const icons: Record<string, typeof Bot> = {
   web_research: Search
 };
 
-const prompts: Record<string, string> = {
-  chat: "Summarize the CittaMind local MVP capability routing.",
-  vision: "Describe what a project architecture screenshot would show.",
-  image_generation: "Generate an image concept for an internal AI workspace.",
-  video_generation: "Generate a short video concept for automated project execution.",
-  speech: "Create a short spoken status update for CittaMind.",
-  music: "Create a calm focus music prompt for coding sessions.",
-  coding_agent: "Inspect a codebase and propose a safe implementation plan.",
-  project_automation: "Create a task workflow for local MVP verification.",
-  web_research: "Search for current MiniMax API integration considerations."
-};
+type CapabilityCopyKey = keyof AppCopy["capabilities"]["names"];
+
+const isCapabilityCopyKey = (id: string): id is CapabilityCopyKey => id in icons;
 
 export function CapabilityGrid({
+  copy,
   capabilities,
   onTrace
 }: {
+  copy: AppCopy;
   capabilities: Capability[];
   onTrace: (traces: ToolTrace[]) => void;
 }) {
   const run = async (capability: Capability) => {
+    const promptKey = isCapabilityCopyKey(capability.id) ? capability.id : "chat";
+    const prompt = copy.capabilities.prompts[promptKey];
+
     if (capability.id === "web_research") {
-      const response = await api.webResearch(prompts[capability.id]);
+      const response = await api.webResearch(prompt);
       onTrace(response.tool_traces);
       return;
     }
 
     const runnable = ["chat", "vision", "image_generation", "video_generation", "speech", "music"];
     if (runnable.includes(capability.id)) {
-      const response = await api.runCapability(capability.id, prompts[capability.id]);
+      const response = await api.runCapability(capability.id, prompt);
       onTrace(response.tool_traces);
       return;
     }
 
-    const response = await api.chat(prompts[capability.id] ?? capability.description);
+    const response = await api.chat(prompt);
     onTrace(response.tool_traces);
   };
 
   return (
-    <section className="panel capability-panel">
+    <section className="panel capability-panel" id="capabilities">
       <div className="panel-header">
         <div className="panel-title">
           <Workflow aria-hidden="true" size={20} />
-          <h2>Capability Grid</h2>
+          <h2>{copy.capabilities.title}</h2>
         </div>
-        <span className="tag">{capabilities.length} active</span>
+        <span className="tag">{copy.capabilities.active(capabilities.length)}</span>
       </div>
       <div className="panel-body">
         {capabilities.length === 0 ? (
-          <div className="empty-state">Waiting for capability metadata.</div>
+          <div className="empty-state">{copy.capabilities.empty}</div>
         ) : (
           <div className="capability-grid">
             {capabilities.map((capability) => {
               const Icon = icons[capability.id] ?? Bot;
+              const copyKey = isCapabilityCopyKey(capability.id) ? capability.id : "chat";
               return (
                 <article className="capability-card" key={capability.id}>
                   <div className="capability-top">
                     <Icon aria-hidden="true" size={22} />
                     <span className="tag">{capability.mode}</span>
                   </div>
-                  <h3>{capability.name}</h3>
-                  <p>{capability.description}</p>
+                  <h3>{copy.capabilities.names[copyKey]}</h3>
+                  <p>{copy.capabilities.descriptions[copyKey]}</p>
                   <button className="secondary-button" type="button" onClick={() => run(capability)}>
                     <WandSparkles aria-hidden="true" size={15} />
-                    Run
+                    {copy.capabilities.run}
                   </button>
                 </article>
               );

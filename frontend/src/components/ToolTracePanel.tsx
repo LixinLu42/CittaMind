@@ -2,20 +2,21 @@
 
 import { Route } from "lucide-react";
 import type { ToolTrace } from "../lib/api";
+import type { AppCopy } from "../lib/i18n";
 
-export function ToolTracePanel({ traces }: { traces: ToolTrace[] }) {
+export function ToolTracePanel({ copy, traces }: { copy: AppCopy; traces: ToolTrace[] }) {
   return (
-    <section className="panel trace-panel">
+    <section className="panel trace-panel" id="traces">
       <div className="panel-header">
         <div className="panel-title">
           <Route aria-hidden="true" size={20} />
-          <h2>Tool Trace Panel</h2>
+          <h2>{copy.traces.title}</h2>
         </div>
-        <span className="tag">{traces.length} traces</span>
+        <span className="tag">{copy.traces.count(traces.length)}</span>
       </div>
       <div className="panel-body">
         {traces.length === 0 ? (
-          <div className="empty-state">Run chat or a capability to inspect tool traces.</div>
+          <div className="empty-state">{copy.traces.empty}</div>
         ) : (
           <ul className="list">
             {traces.map((trace) => (
