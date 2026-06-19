@@ -29,16 +29,42 @@ python -m pip install -e .\backend
 pnpm install
 ```
 
-Start both backend and frontend:
+### One-click startup
+
+From PowerShell, run the root startup script:
+
+```powershell
+cd F:\code\CittaMind
+.\start.ps1
+```
+
+You can also double-click `start.bat`, or run it from a terminal:
+
+```bat
+cd /d F:\code\CittaMind
+start.bat
+```
+
+The startup script launches both services in the background, waits for the health checks to pass, and then prints the frontend and backend URLs.
+
+### Development entrypoint
+
+The underlying development script can also be run directly:
 
 ```powershell
 .\scripts\dev.ps1
 ```
 
-The batch wrapper is also available:
+Its batch wrapper is:
 
 ```bat
 scripts\dev.bat
+```
+
+Run project checks with:
+
+```powershell
+.\scripts\check.ps1
 ```
 
 ## Local URLs

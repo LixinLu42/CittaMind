@@ -37,6 +37,16 @@ function Resolve-PnpmCommand {
     throw "pnpm not found"
 }
 
+function Test-ServiceReady {
+    param([string]$Url)
+
+    try {
+        return (Invoke-WebRequest -UseBasicParsing $Url -TimeoutSec 2).StatusCode -eq 200
+    } catch {
+        return $false
+    }
+}
+
 function Copy-CcMiniVendor {
     if (Test-Path $VendorCcMini) {
         return
@@ -81,5 +91,14 @@ Write-Host "Frontend: http://127.0.0.1:$FrontendPort"
 $backendCommand = "cd `"$Root`"; `"$Python`" -m uvicorn backend.app.main:app --host $BackendHost --port $BackendPort --reload"
 $frontendCommand = "cd `"$Root`"; `"$PnpmExe`" $($PnpmArgs -join ' ') --filter @cittamind/frontend exec next dev --hostname 127.0.0.1 --port $FrontendPort"
 
-Start-Process powershell -WindowStyle Hidden -ArgumentList "-NoExit", "-Command", $backendCommand
-Start-Process powershell -WindowStyle Hidden -ArgumentList "-NoExit", "-Command", $frontendCommand
+if (Test-ServiceReady "http://$BackendHost`:$BackendPort/api/health") {
+    Write-Host "Backend is already running."
+} else {
+    Start-Process powershell -WindowStyle Hidden -ArgumentList "-NoExit", "-Command", $backendCommand
+}
+
+if (Test-ServiceReady "http://127.0.0.1:$FrontendPort") {
+    Write-Host "Frontend is already running."
+} else {
+    Start-Process powershell -WindowStyle Hidden -ArgumentList "-NoExit", "-Command", $frontendCommand
+}
