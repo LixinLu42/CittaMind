@@ -131,6 +131,10 @@ a { color: inherit; }
 .image-attachment { position: relative; display: block; overflow: hidden; max-width: 320px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
 .image-attachment img { display: block; width: 100%; max-height: 260px; object-fit: cover; }
 .image-attachment span { display: block; padding: 7px 9px; overflow: hidden; font-size: 0.7rem; text-overflow: ellipsis; white-space: nowrap; }
+.media-artifact { display: grid; width: min(360px, 100%); gap: 8px; border: 1px solid var(--line); border-radius: var(--radius-md); padding: 10px; background: var(--surface); }
+.media-artifact audio, .media-artifact video { display: block; width: 100%; }
+.media-artifact video { max-height: 260px; border-radius: var(--radius-sm); background: #111; }
+.media-artifact a { display: grid; min-width: 0; color: var(--muted); text-decoration: none; }
 .message-artifacts { margin-top: 12px; }
 
 .composer-zone { position: relative; z-index: 10; padding: 10px 24px 22px; background: linear-gradient(to bottom, rgba(246, 247, 245, 0), var(--bg) 24%); }
@@ -199,6 +203,7 @@ a { color: inherit; }
 .inspector-list article p { margin: 6px 0 0; color: var(--muted); font-size: 0.68rem; line-height: 1.5; }
 .inspector-artifacts { display: grid; }
 .inspector-artifacts > a { width: 100%; min-width: 0 !important; }
+.inspector-artifacts .media-artifact { width: 100%; }
 .mobile-scrim { display: none; }
 
 @keyframes spin { to { transform: rotate(360deg); } }

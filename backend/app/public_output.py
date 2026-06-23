@@ -17,6 +17,24 @@ def sanitize_public_text(text: str) -> str:
     return sanitized
 
 
+def remove_artifact_links(text: str, artifact_urls: list[str]) -> str:
+    cleaned = text
+    for url in artifact_urls:
+        if not url:
+            continue
+        escaped = re.escape(url.strip())
+        cleaned = re.sub(rf"\[([^\]]+)\]\({escaped}\)", r"\1", cleaned)
+        cleaned = re.sub(rf"<{escaped}>", "", cleaned)
+        cleaned = cleaned.replace(url, "")
+
+    provider_url = r"https?://[^\s)\]>]*(?:aliyuncs\.com|hailuo|minimax)[^\s)\]>]*"
+    cleaned = re.sub(rf"\[([^\]]+)\]\({provider_url}\)", r"\1", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(provider_url, "", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"[ \t]+(\n)", r"\1", cleaned)
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+    return cleaned
+
+
 class PublicStreamSanitizer:
     """Redact protected implementation names without leaking split chunks."""
 

@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from types import SimpleNamespace
 
+from backend.app.adapters.capability_engine.client import CapabilityEngineClient
 from backend.app.adapters.engineering_runtime.client import EngineeringRuntimeClient, _configure_live_request
+from backend.app.adapters.engineering_runtime.token_plan_tools import _public_tool_payload
 from backend.app.config import PROJECT_DIR, Settings
 from backend.app.storage import ConversationStore
 
@@ -169,12 +172,57 @@ def test_tool_artifacts_are_returned_and_persisted_on_final_message(tmp_path: Pa
     )
 
     assert result["artifacts"][0].url == "https://example.com/cat.png"
+    assert "https://example.com/cat.png" not in result["answer"]
     assert result["tool_traces"][0].tool == "generate_image"
     assert streamed_traces[0]["tool"] == "generate_image"
     restored = conversations.get(session.id)
     assert restored is not None
     assert [message.content for message in restored.messages] == ["生成图片", result["answer"]]
+    assert "https://example.com/cat.png" not in restored.messages[1].content
     assert restored.messages[1].artifacts[0].url == "https://example.com/cat.png"
+
+
+def test_public_tool_payload_hides_provider_metadata() -> None:
+    payload = _public_tool_payload({
+        "capability": "music",
+        "mode": "production",
+        "text": "Music audio generated.",
+        "asset_url": "https://hailuo-image-algeng-data.oss-cn-wulanchabu.aliyuncs.com/private.mp3",
+        "artifacts": [
+            {
+                "name": "music.mp3",
+                "kind": "file",
+                "url": "/api/generated/music/music.mp3",
+                "mime_type": "audio/mp3",
+            }
+        ],
+        "raw": {
+            "extra_info": {"audio_url": "https://hailuo-image-algeng-data.oss-cn-wulanchabu.aliyuncs.com/private.mp3"},
+            "metadata": {"provider": "hidden"},
+            "file_id": "provider-file-id",
+            "status": "success",
+        },
+    })
+
+    rendered = json.dumps(payload, ensure_ascii=False)
+    assert "asset_url" not in payload
+    assert "extra_info" not in payload
+    assert "metadata" not in payload
+    assert "file_id" not in payload
+    assert "aliyuncs" not in rendered
+    assert payload["artifacts"][0]["url"] == "/api/generated/music/music.mp3"
+    assert payload["status"] == "success"
+
+
+def test_image_base64_artifact_is_saved_locally(tmp_path: Path) -> None:
+    settings = Settings(data_dir=tmp_path)
+    client = CapabilityEngineClient(settings)
+    result = asyncio.run(client._image_artifacts({"images": ["iVBORw0KGgo="]}))
+
+    assert len(result) == 1
+    assert result[0]["kind"] == "image"
+    assert result[0]["url"].startswith("/api/generated/images/")
+    assert (tmp_path / "generated" / "images" / result[0]["name"]).exists()
 
 
 def test_live_request_options_are_added_in_the_adapter() -> None:

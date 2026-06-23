@@ -60,18 +60,46 @@ export function InspectorPanel({
         ) : null}
         {tab === "artifacts" ? (
           <div className="artifact-grid inspector-artifacts">
-            {artifacts.map((artifact, index) => artifact.kind === "image" ? (
-              <a className="image-attachment" href={artifact.url} target="_blank" rel="noreferrer" key={`${artifact.url}-${index}`}>
-                <img src={artifact.url} alt={artifact.name} />
-                <span>{artifact.name}</span>
-              </a>
-            ) : (
-              <a href={artifact.url} target="_blank" rel="noreferrer" download={artifact.kind === "file" || artifact.kind === "data" ? artifact.name : undefined} key={`${artifact.url}-${index}`}><FileOutput size={17} /><span><strong>{artifact.name}</strong><small>{artifact.mime_type}</small></span></a>
-            ))}
+            {artifacts.map((artifact, index) => <ArtifactCard artifact={artifact} key={`${artifact.url}-${index}`} />)}
             {!artifacts.length ? <div className="panel-empty">{zh ? "生成的文件、图片和链接会集中显示在这里。" : "Generated files, images, and links will appear here."}</div> : null}
           </div>
         ) : null}
       </div>
     </aside>
+  );
+}
+
+function ArtifactCard({ artifact }: { artifact: Artifact }) {
+  if (artifact.kind === "image") {
+    return (
+      <a className="image-attachment" href={artifact.url} target="_blank" rel="noreferrer">
+        <img src={artifact.url} alt={artifact.name} />
+        <span>{artifact.name}</span>
+      </a>
+    );
+  }
+
+  if (artifact.mime_type.startsWith("audio/")) {
+    return (
+      <div className="media-artifact audio-artifact">
+        <audio controls src={artifact.url} preload="metadata" />
+        <a href={artifact.url} download={artifact.name}><strong>{artifact.name}</strong><small>{artifact.mime_type}</small></a>
+      </div>
+    );
+  }
+
+  if (artifact.mime_type.startsWith("video/")) {
+    return (
+      <div className="media-artifact video-artifact">
+        <video controls src={artifact.url} preload="metadata" />
+        <a href={artifact.url} download={artifact.name}><strong>{artifact.name}</strong><small>{artifact.mime_type}</small></a>
+      </div>
+    );
+  }
+
+  return (
+    <a href={artifact.url} target="_blank" rel="noreferrer" download={artifact.kind === "file" || artifact.kind === "data" ? artifact.name : undefined}>
+      <FileOutput size={17} /><span><strong>{artifact.name}</strong><small>{artifact.mime_type}</small></span>
+    </a>
   );
 }

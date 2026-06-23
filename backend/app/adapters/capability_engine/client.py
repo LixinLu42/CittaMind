@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import binascii
 import json
 import os
@@ -37,7 +38,7 @@ class CapabilityEngineClient:
         aspect_ratio: str = "1:1",
         n: int = 1,
         model: str = "image-01",
-        response_format: str = "url",
+        response_format: str = "base64",
         prompt_optimizer: bool = True,
         use_live_engine: bool = False,
     ) -> dict[str, Any]:
@@ -59,7 +60,7 @@ class CapabilityEngineClient:
         }
         data = await self._post_v1("image_generation", payload, timeout=240.0)
         image_data = data.get("data") or {}
-        artifacts = _image_artifacts(image_data)
+        artifacts = await self._image_artifacts(image_data)
         if not artifacts:
             raise RuntimeError("The image capability did not return an image.")
         return _production_result(
@@ -119,12 +120,7 @@ class CapabilityEngineClient:
             file_data = await self._get_v1("files/retrieve", params={"file_id": file_id}, timeout=60.0)
             download_url = _first_string(file_data, ("file", "download_url"), ("download_url",), ("data", "download_url"))
             if download_url:
-                artifacts.append({
-                    "name": f"video-{task_id}.mp4",
-                    "kind": "file",
-                    "url": download_url,
-                    "mime_type": "video/mp4",
-                })
+                artifacts.append(await self._download_url_artifact("video", download_url, "mp4", "video/mp4", f"video-{task_id}"))
         return _production_result(
             "video_query",
             task_id,
@@ -342,15 +338,64 @@ class CapabilityEngineClient:
         if not data:
             raise RuntimeError("The audio capability returned empty audio data.")
 
-        safe_kind = _coerce_enum(kind, {"speech", "music"}, "speech")
+        return self._write_bytes_artifact(kind, data, suffix, mime_type, kind)
+
+    async def _image_artifacts(self, image_data: dict[str, Any]) -> list[dict[str, str]]:
+        artifacts: list[dict[str, str]] = []
+
+        base64_items = image_data.get("images") or image_data.get("image_base64") or []
+        if isinstance(base64_items, str):
+            base64_items = [base64_items]
+        for index, item in enumerate(base64_items, 1):
+            encoded = _base64_payload(item)
+            if encoded:
+                try:
+                    image = base64.b64decode(encoded)
+                except binascii.Error:
+                    continue
+                if image:
+                    artifacts.append(self._write_bytes_artifact("images", image, "png", "image/png", f"image-{index}"))
+
+        urls = image_data.get("image_urls") or image_data.get("urls") or []
+        for index, url in enumerate(urls, 1):
+            if isinstance(url, str) and url:
+                artifacts.append(await self._download_url_artifact("images", url, "png", "image/png", f"image-{index}"))
+        return artifacts
+
+    async def _download_url_artifact(
+        self,
+        kind: str,
+        url: str,
+        suffix: str,
+        mime_type: str,
+        name_prefix: str,
+    ) -> dict[str, str]:
+        async with httpx.AsyncClient(timeout=300.0, follow_redirects=True) as client:
+            response = await client.get(url)
+        if response.is_error or not response.content:
+            raise RuntimeError("The generated asset could not be saved.")
+        return self._write_bytes_artifact(kind, response.content, suffix, mime_type, name_prefix)
+
+    def _write_bytes_artifact(
+        self,
+        kind: str,
+        data: bytes,
+        suffix: str,
+        mime_type: str,
+        name_prefix: str,
+    ) -> dict[str, str]:
+        if not data:
+            raise RuntimeError("The generated asset was empty.")
+        safe_kind = _coerce_enum(kind, {"speech", "music", "images", "video"}, "speech")
         folder = self.settings.generated_dir / safe_kind
         folder.mkdir(parents=True, exist_ok=True)
-        filename = f"{uuid4().hex}.{suffix.lstrip('.')}"
+        safe_prefix = _safe_filename_prefix(name_prefix)
+        filename = f"{safe_prefix}-{uuid4().hex}.{suffix.lstrip('.')}"
         path = folder / filename
         path.write_bytes(data)
         return {
             "name": filename,
-            "kind": "file",
+            "kind": "image" if safe_kind == "images" else "file",
             "url": f"/api/generated/{safe_kind}/{filename}",
             "mime_type": mime_type,
         }
@@ -552,20 +597,20 @@ def _coerce_enum(value: str, allowed: set[str], default: str) -> str:
     return value if value in allowed else default
 
 
-def _image_artifacts(image_data: dict[str, Any]) -> list[dict[str, str]]:
-    urls = image_data.get("image_urls") or image_data.get("urls") or []
-    artifacts: list[dict[str, str]] = []
-    for index, url in enumerate(urls, 1):
-        if isinstance(url, str) and url:
-            artifacts.append({"name": f"image-{index}.png", "kind": "image", "url": url, "mime_type": "image/png"})
+def _base64_payload(value: Any) -> str:
+    if isinstance(value, dict):
+        value = value.get("base64") or value.get("image_base64") or value.get("data")
+    if not isinstance(value, str) or not value:
+        return ""
+    if "," in value and value.strip().lower().startswith("data:"):
+        return value.split(",", 1)[1].strip()
+    return value.strip()
 
-    base64_items = image_data.get("images") or image_data.get("image_base64") or []
-    if isinstance(base64_items, str):
-        base64_items = [base64_items]
-    for index, item in enumerate(base64_items, 1):
-        if isinstance(item, str) and item:
-            artifacts.append({"name": f"image-base64-{index}.png", "kind": "data", "url": f"data:image/png;base64,{item}", "mime_type": "image/png"})
-    return artifacts
+
+def _safe_filename_prefix(value: str) -> str:
+    safe = "".join(ch if ch.isalnum() or ch in {"-", "_"} else "-" for ch in value.strip().lower())
+    safe = "-".join(part for part in safe.split("-") if part)
+    return (safe or "asset")[:64]
 
 
 def _first_string(data: dict[str, Any], *paths: tuple[str, ...]) -> str:

@@ -95,17 +95,43 @@ function ArtifactCards({ artifacts }: { artifacts: Artifact[] }) {
   if (!artifacts.length) return null;
   return (
     <div className="artifact-grid message-artifacts">
-      {artifacts.map((artifact, index) => artifact.kind === "image" ? (
-        <a className="image-attachment" href={artifact.url} target="_blank" rel="noreferrer" key={`${artifact.url}-${index}`}>
-          <img src={artifact.url} alt={artifact.name} />
-          <span>{artifact.name}</span>
-        </a>
-      ) : (
-        <a href={artifact.url} target="_blank" rel="noreferrer" download={artifact.kind === "file" || artifact.kind === "data" ? artifact.name : undefined} key={`${artifact.url}-${index}`}>
-          <FileIcon size={17} /><span><strong>{artifact.name}</strong><small>{artifact.mime_type}</small></span>
-        </a>
-      ))}
+      {artifacts.map((artifact, index) => <ArtifactCard artifact={artifact} key={`${artifact.url}-${index}`} />)}
     </div>
+  );
+}
+
+function ArtifactCard({ artifact }: { artifact: Artifact }) {
+  if (artifact.kind === "image") {
+    return (
+      <a className="image-attachment" href={artifact.url} target="_blank" rel="noreferrer">
+        <img src={artifact.url} alt={artifact.name} />
+        <span>{artifact.name}</span>
+      </a>
+    );
+  }
+
+  if (artifact.mime_type.startsWith("audio/")) {
+    return (
+      <div className="media-artifact audio-artifact">
+        <audio controls src={artifact.url} preload="metadata" />
+        <a href={artifact.url} download={artifact.name}><strong>{artifact.name}</strong><small>{artifact.mime_type}</small></a>
+      </div>
+    );
+  }
+
+  if (artifact.mime_type.startsWith("video/")) {
+    return (
+      <div className="media-artifact video-artifact">
+        <video controls src={artifact.url} preload="metadata" />
+        <a href={artifact.url} download={artifact.name}><strong>{artifact.name}</strong><small>{artifact.mime_type}</small></a>
+      </div>
+    );
+  }
+
+  return (
+    <a href={artifact.url} target="_blank" rel="noreferrer" download={artifact.kind === "file" || artifact.kind === "data" ? artifact.name : undefined}>
+      <FileIcon size={17} /><span><strong>{artifact.name}</strong><small>{artifact.mime_type}</small></span>
+    </a>
   );
 }
 

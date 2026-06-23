@@ -16,7 +16,7 @@ from uuid import uuid4
 
 from backend.app.adapters.engineering_runtime.cc_mini_bridge import load_cc_mini
 from backend.app.config import Settings, get_settings
-from backend.app.public_output import sanitize_public_text
+from backend.app.public_output import remove_artifact_links, sanitize_public_text
 from backend.app.schemas import (
     Artifact,
     Attachment,
@@ -296,6 +296,10 @@ class ConversationStore:
             content = raw.get("content", "")
             metadata = _extract_metadata(content)
             text = sanitize_public_text(_extract_text(content)).strip()
+            if metadata:
+                text = remove_artifact_links(text, [
+                    str(item.get("url") or "") for item in metadata.get("artifacts", []) if isinstance(item, dict)
+                ]).strip()
             if text == LEGACY_PLACEHOLDER:
                 continue
             if not text and metadata is None:

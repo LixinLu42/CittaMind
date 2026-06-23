@@ -173,7 +173,7 @@ def build_capability_tools(settings: Settings, tool_module: Any) -> list[Any]:
 
         @property
         def description(self) -> str:
-            return "Check a video generation task by task id and return status plus a download link when complete."
+            return "Check a video generation task by task id and return status plus a generated video artifact when complete."
 
         @property
         def input_schema(self) -> dict[str, Any]:
@@ -299,13 +299,13 @@ def _public_tool_payload(result: dict[str, Any]) -> dict[str, Any]:
         "capability": result.get("capability"),
         "mode": result.get("mode"),
     }
-    for key in ("text", "task_id", "asset_url", "artifacts", "results"):
+    for key in ("text", "task_id", "artifacts", "results"):
         value = result.get(key)
         if value:
             payload[key] = value
     raw = result.get("raw") or {}
     if isinstance(raw, dict):
-        for key in ("status", "file_id", "metadata", "extra_info", "video_width", "video_height"):
+        for key in ("status", "video_width", "video_height"):
             if raw.get(key) is not None:
                 payload[key] = raw[key]
     return payload
