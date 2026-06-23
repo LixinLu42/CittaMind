@@ -25,8 +25,7 @@ from backend.app.config import get_settings
 async def main() -> None:
     client = CapabilityEngineClient(get_settings())
     results = [
-        await client.chat("hello"),
-        await client.vision("describe image"),
+        await client.understand_image(prompt="describe image", image_url="sandbox://image"),
         await client.image_generation("workspace"),
         await client.video_generation("workflow"),
         await client.speech("status"),

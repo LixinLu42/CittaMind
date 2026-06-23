@@ -4,14 +4,12 @@
 
 - Project skeleton.
 - Frontend and backend connectivity.
-- Sandbox Agent response.
 - Capability entry points.
 - Private runtime copy.
-- Local runtime wrapper placeholder.
+- Native runtime session integration.
 
 ## Phase 2: Live Capability Integration
 
-- Execute the local engineering runtime through the wrapper.
 - Connect chat, vision, image generation, video generation, speech, and music through live capability contracts.
 - Add task history.
 - Add project management primitives.

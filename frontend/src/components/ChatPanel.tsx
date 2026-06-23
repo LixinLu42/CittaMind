@@ -124,7 +124,7 @@ export function ChatPanel({
   capabilities: Capability[];
   conversation: Conversation | null;
   onEnsureConversation: () => Promise<Conversation>;
-  onConversationUpdated: (sessionId: string) => Promise<void>;
+  onConversationUpdated: (sessionId: string) => Promise<Conversation | null>;
   onTraces: (traces: ToolTrace[]) => void;
   onStage: (stage: string | null) => void;
 }) {
@@ -191,9 +191,20 @@ export function ChatPanel({
     const controller = new AbortController();
     abortRef.current = controller;
     let activeConversation: Conversation | null = null;
+    let previousMessageCount = 0;
+    const syncConversation = async () => {
+      if (!activeConversation) return null;
+      return onConversationUpdated(activeConversation.id);
+    };
+    const hasRecoveredAssistant = (synced: Conversation | null) => Boolean(
+      synced?.messages.slice(previousMessageCount).some((item) =>
+        item.role === "agent" && Boolean(item.content || item.artifacts?.length)
+      )
+    );
 
     try {
       activeConversation = conversation ?? await onEnsureConversation();
+      previousMessageCount = activeConversation.messages.length;
       const attachments = await Promise.all(pendingAttachments.map((item) => api.uploadAttachment(item.file)));
       pendingAttachments.forEach((item) => item.preview && URL.revokeObjectURL(item.preview));
       setPendingAttachments([]);
@@ -229,13 +240,22 @@ export function ChatPanel({
         controller.signal
       );
 
-      await onConversationUpdated(activeConversation.id);
+      await syncConversation();
     } catch (error) {
       if ((error as Error).name !== "AbortError") {
-        const content = `${copy.chat.backendDown}\n\n${error instanceof Error ? error.message : ""}`.trim();
-        setMessages((current) => current.some((item) => item.role === "agent" && !item.content)
-          ? current.map((item) => item.role === "agent" && !item.content ? { ...item, content } : item)
-          : [...current, optimisticMessage("agent", content)]);
+        let synced: Conversation | null = null;
+        try {
+          synced = await syncConversation();
+        } catch {
+          synced = null;
+        }
+
+        if (!hasRecoveredAssistant(synced)) {
+          const content = `${copy.chat.backendDown}\n\n${error instanceof Error ? error.message : ""}`.trim();
+          setMessages((current) => current.some((item) => item.role === "agent" && !item.content)
+            ? current.map((item) => item.role === "agent" && !item.content ? { ...item, content } : item)
+            : [...current, optimisticMessage("agent", content)]);
+        }
       }
     } finally {
       abortRef.current = null;

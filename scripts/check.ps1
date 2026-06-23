@@ -92,7 +92,6 @@ $requiredFiles = @(
     "backend\app\main.py",
     "backend\app\adapters\engineering_runtime\client.py",
     "backend\app\adapters\capability_engine\client.py",
-    "integration\runtime_wrapper\runner.py",
     "patches\runtime\README.md"
 )
 

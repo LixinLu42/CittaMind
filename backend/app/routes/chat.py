@@ -11,6 +11,7 @@ from backend.app.config import get_settings
 from backend.app.schemas import ChatRequest, ChatResponse
 
 router = APIRouter(prefix="/api", tags=["chat"])
+SSE_KEEPALIVE_SECONDS = 10.0
 
 
 @router.post("/chat", response_model=ChatResponse)
@@ -41,7 +42,11 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
         producer = asyncio.create_task(run())
         try:
             while True:
-                event, payload = await queue.get()
+                try:
+                    event, payload = await asyncio.wait_for(queue.get(), timeout=SSE_KEEPALIVE_SECONDS)
+                except asyncio.TimeoutError:
+                    yield ": keepalive\n\n"
+                    continue
                 yield _sse(event, payload)
                 if event in {"complete", "error"}:
                     break

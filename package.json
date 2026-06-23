@@ -10,6 +10,8 @@
     "frontend:start": "pnpm --filter @cittamind/frontend start --hostname 0.0.0.0 --port 10003",
     "frontend:typecheck": "pnpm --filter @cittamind/frontend typecheck",
     "backend:dev": "python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8100 --reload",
-    "backend:start": "python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8100"
+    "backend:start": "python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8100",
+    "ship": "bash scripts/ship.sh",
+    "deploy:a100": "bash scripts/deploy-a100.sh"
   }
 }

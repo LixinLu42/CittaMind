@@ -7,7 +7,6 @@ from pathlib import Path
 
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
-ROOT_DIR = PROJECT_DIR
 
 
 def _load_dotenv(path: Path) -> None:
@@ -22,13 +21,6 @@ def _load_dotenv(path: Path) -> None:
         key = key.strip()
         value = value.strip().strip('"').strip("'")
         os.environ.setdefault(key, value)
-
-
-def _env_bool(name: str, default: bool = False) -> bool:
-    value = os.getenv(name)
-    if value is None:
-        return default
-    return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
 def _first_env(*names: str, default: str = "") -> str:
@@ -49,7 +41,6 @@ def _first_env_bool(*names: str, default: bool = False) -> bool:
 
 @dataclass(frozen=True)
 class Settings:
-    project_name: str = "CittaMind"
     backend_host: str = "127.0.0.1"
     backend_port: int = 8100
     frontend_port: int = 10003
@@ -58,7 +49,6 @@ class Settings:
         "http://localhost:10003",
     )
     engine_api_key: str = ""
-    engine_group_id: str = ""
     engine_base_url: str = "https://api.minimax.io/v1"
     engine_default_model: str = "MiniMax-M3"
     engine_max_tokens: int = 2048
@@ -109,7 +99,6 @@ def get_settings() -> Settings:
             f"http://localhost:{frontend_port}",
         ),
         engine_api_key=_first_env("CITTAMIND_ENGINE_API_KEY"),
-        engine_group_id=_first_env("CITTAMIND_ENGINE_GROUP_ID"),
         engine_base_url=base_url,
         engine_default_model=default_model,
         engine_max_tokens=max_tokens,

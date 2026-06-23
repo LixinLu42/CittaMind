@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any, Literal
+from typing import Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
@@ -145,30 +145,3 @@ class Task(BaseModel):
 
 class TasksResponse(BaseModel):
     tasks: list[Task]
-
-
-class CapabilityRunRequest(BaseModel):
-    prompt: str = Field(..., min_length=1)
-    inputs: dict[str, Any] = Field(default_factory=dict)
-    use_live_engine: bool = False
-
-
-class CapabilityRunResponse(BaseModel):
-    capability: str
-    engine: str
-    mode: str
-    result: dict[str, Any]
-    tool_traces: list[ToolTrace] = Field(default_factory=list)
-
-
-class WebResearchRequest(BaseModel):
-    query: str = Field(..., min_length=1)
-    use_live_engine: bool = False
-
-
-class WebResearchResponse(BaseModel):
-    query: str
-    engine: str
-    mode: str
-    results: list[dict[str, Any]]
-    tool_traces: list[ToolTrace] = Field(default_factory=list)

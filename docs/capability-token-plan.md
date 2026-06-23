@@ -28,22 +28,18 @@ Region-specific base URLs:
 - API keys must not be written into code, README files, logs, tests, or committed configuration.
 - `.env.example` must stay empty for secret values.
 
-## Planned Capability Modules
+## Capability Modules
 
-- `chat`
-- `vision`
+- `web_search`
+- `understand_image`
 - `image_generation`
 - `video_generation`
+- `query_video`
 - `speech`
 - `music`
 
-## Live Integration Plan
+## Live Integration Rules
 
-After confirming the live capability contract:
-
-1. Confirm the current endpoint and payload for each capability.
-2. Add request and response models to the private capability adapter.
-3. Implement authenticated HTTP calls with timeout and error handling.
-4. Keep engine-specific payloads inside the adapter.
-5. Return normalized capability results to the Agent runtime.
-6. Add tests that use mocked HTTP responses and never include real secrets.
+1. Keep engine-specific payloads inside the capability adapter.
+2. Return normalized capability results to the runtime tools.
+3. Add tests that use mocked HTTP responses and never include real secrets.

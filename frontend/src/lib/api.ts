@@ -90,6 +90,28 @@ type StreamHandlers = {
   onComplete?: (response: ChatResponse) => void;
 };
 
+type ParsedSseFrame = {
+  event: string;
+  data: string;
+};
+
+function parseSseFrame(frame: string): ParsedSseFrame | null {
+  let event = "message";
+  const data: string[] = [];
+
+  for (const line of frame.split(/\r?\n/)) {
+    if (!line || line.startsWith(":")) continue;
+    const separator = line.indexOf(":");
+    const field = separator === -1 ? line : line.slice(0, separator);
+    const value = separator === -1 ? "" : line.slice(separator + 1).replace(/^ /, "");
+    if (field === "event") event = value.trim();
+    if (field === "data") data.push(value);
+  }
+
+  if (!data.length) return null;
+  return { event, data: data.join("\n") };
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
@@ -124,6 +146,20 @@ async function streamChat(
   let buffer = "";
   let completed: ChatResponse | null = null;
 
+  const handleFrame = (frame: string) => {
+    const parsed = parseSseFrame(frame);
+    if (!parsed) return;
+    const payloadData = JSON.parse(parsed.data);
+    if (parsed.event === "status") handlers.onStatus?.(payloadData);
+    if (parsed.event === "trace") handlers.onTrace?.(payloadData);
+    if (parsed.event === "token") handlers.onToken?.(payloadData.content ?? "");
+    if (parsed.event === "complete") {
+      completed = payloadData as ChatResponse;
+      handlers.onComplete?.(completed);
+    }
+    if (parsed.event === "error") throw new Error(payloadData.message || "Stream failed");
+  };
+
   while (true) {
     const { done, value } = await reader.read();
     buffer += decoder.decode(value, { stream: !done });
@@ -131,21 +167,11 @@ async function streamChat(
     buffer = frames.pop() ?? "";
 
     for (const frame of frames) {
-      const event = frame.match(/^event:\s*(.+)$/m)?.[1]?.trim() ?? "message";
-      const data = frame.match(/^data:\s*(.+)$/m)?.[1];
-      if (!data) continue;
-      const payloadData = JSON.parse(data);
-      if (event === "status") handlers.onStatus?.(payloadData);
-      if (event === "trace") handlers.onTrace?.(payloadData);
-      if (event === "token") handlers.onToken?.(payloadData.content ?? "");
-      if (event === "complete") {
-        completed = payloadData as ChatResponse;
-        handlers.onComplete?.(completed);
-      }
-      if (event === "error") throw new Error(payloadData.message || "Stream failed");
+      handleFrame(frame);
     }
     if (done) break;
   }
+  if (buffer.trim()) handleFrame(buffer);
 
   if (!completed) throw new Error("Stream ended before completion");
   return completed;
@@ -176,16 +202,6 @@ export const api = {
       body: JSON.stringify(message)
     }),
   streamChat,
-  runCapability: (capability: string, prompt: string, inputs: Record<string, unknown> = {}) =>
-    request<{ tool_traces: ToolTrace[]; result: Record<string, unknown>; mode: string }>(`/api/capability/${capability}`, {
-      method: "POST",
-      body: JSON.stringify({ prompt, inputs, use_live_engine: false })
-    }),
-  webResearch: (query: string) =>
-    request<{ tool_traces: ToolTrace[]; results: Array<Record<string, unknown>> }>("/api/research/web", {
-      method: "POST",
-      body: JSON.stringify({ query, use_live_engine: false })
-    }),
   uploadAttachment: async (file: File): Promise<Attachment> => {
     const response = await fetch(`${API_BASE}/api/attachments`, {
       method: "POST",

@@ -73,3 +73,43 @@ def test_chat_stream_persists_one_native_session(monkeypatch, tmp_path) -> None:
             assert [message["content"] for message in restored["messages"]] == ["你好", token_text]
 
     asyncio.run(scenario())
+
+
+def test_chat_stream_sends_keepalive_while_waiting(monkeypatch) -> None:
+    from backend.app.routes import chat as chat_route
+    from backend.app.schemas import ChatResponse
+
+    class SlowRuntime:
+        def __init__(self, *args, **kwargs) -> None:
+            pass
+
+        async def chat(self, request, progress=None) -> ChatResponse:
+            await asyncio.sleep(0.03)
+            return ChatResponse(
+                answer="完成",
+                task_id="task_keepalive",
+                session_id=request.session_id,
+                tool_traces=[],
+                artifacts=[],
+                engine_mode="test",
+                runtime_mode="test",
+            )
+
+    monkeypatch.setattr(chat_route, "SSE_KEEPALIVE_SECONDS", 0.01)
+    monkeypatch.setattr(chat_route, "AgentRuntime", SlowRuntime)
+
+    async def scenario() -> None:
+        from backend.app.main import app
+
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            response = await client.post(
+                "/api/chat/stream",
+                json={"message": "慢一点", "session_id": "session_keepalive", "attachments": []},
+            )
+
+            assert response.status_code == 200
+            assert ": keepalive" in response.text
+            assert "event: complete" in response.text
+
+    asyncio.run(scenario())

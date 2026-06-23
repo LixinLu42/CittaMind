@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Globe2, Layers3, LoaderCircle, PanelLeft, PanelRight, WifiOff } from "lucide-react";
 import { ChatPanel } from "../components/ChatPanel";
 import { ConversationSidebar } from "../components/ConversationSidebar";
@@ -26,6 +26,8 @@ export default function Home() {
   const [stage, setStage] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(false);
+  const conversationIdRef = useRef<string | null>(null);
+  const refreshActiveConversationRef = useRef<(sessionId: string) => Promise<Conversation | null>>(async () => null);
   const t = dictionaries[locale];
 
   const updateUrl = (sessionId?: string) => {
@@ -81,7 +83,42 @@ export default function Home() {
       api.tasks().then((response) => setTasks(response.tasks))
     ]);
     setConversation(nextConversation);
+    return nextConversation;
   };
+
+  useEffect(() => {
+    conversationIdRef.current = conversation?.id ?? null;
+  }, [conversation?.id]);
+
+  useEffect(() => {
+    refreshActiveConversationRef.current = refreshActiveConversation;
+  });
+
+  useEffect(() => {
+    let refreshing = false;
+    const refreshVisibleConversation = () => {
+      if (document.visibilityState === "hidden" || refreshing) return;
+      const sessionId = conversationIdRef.current;
+      if (!sessionId) return;
+      refreshing = true;
+      refreshActiveConversationRef.current(sessionId)
+        .then(() => setStatus("online"))
+        .catch(() => setStatus("unavailable"))
+        .finally(() => { refreshing = false; });
+    };
+    const refreshOnVisible = () => {
+      if (document.visibilityState === "visible") refreshVisibleConversation();
+    };
+
+    document.addEventListener("visibilitychange", refreshOnVisible);
+    window.addEventListener("focus", refreshVisibleConversation);
+    window.addEventListener("online", refreshVisibleConversation);
+    return () => {
+      document.removeEventListener("visibilitychange", refreshOnVisible);
+      window.removeEventListener("focus", refreshVisibleConversation);
+      window.removeEventListener("online", refreshVisibleConversation);
+    };
+  }, []);
 
   useEffect(() => {
     let mounted = true;

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import importlib
 import json
-from pathlib import Path
 import time
 from typing import Any, Callable
 from uuid import uuid4
@@ -13,7 +12,6 @@ from backend.app.config import PROJECT_DIR, Settings
 from backend.app.public_output import PublicStreamSanitizer, sanitize_public_text
 from backend.app.schemas import Artifact, Attachment, CapabilityId, ConversationMessage, ToolTrace
 from backend.app.storage import ConversationStore
-from integration.runtime_wrapper.runner import run_runtime_task
 
 
 RuntimeEventCallback = Callable[[str, dict[str, object]], None]
@@ -24,17 +22,6 @@ class EngineeringRuntimeClient:
         self.settings = settings
         self.conversations = conversations
         self._modules = load_cc_mini(settings)
-
-    @property
-    def runtime_path(self) -> Path:
-        return self.settings.local_runtime_path
-
-    async def run_task(self, prompt: str, context: dict[str, Any] | None = None) -> dict[str, Any]:
-        return run_runtime_task(
-            prompt=prompt,
-            runtime_path=self.runtime_path,
-            context=context or {},
-        )
 
     def run_conversation(
         self,

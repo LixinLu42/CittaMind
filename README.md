@@ -11,8 +11,7 @@ CittaMind is built as a local-first workspace. Text conversations use the vendor
 ```text
 CittaMind/
   frontend/                 Next.js + TypeScript workspace UI
-  backend/                  FastAPI API and sandbox Agent runtime
-  integration/              Local runtime wrapper boundary
+  backend/                  FastAPI API, Agent runtime, and capability adapters
   vendor/                   Private runtime copy
   docs/                     Architecture and product notes
   patches/                  Future runtime patch log
@@ -82,7 +81,6 @@ Only `.env.example` is committed. A local `.env` may be created by `scripts/dev.
 
 ```text
 CITTAMIND_ENGINE_API_KEY=
-CITTAMIND_ENGINE_GROUP_ID=
 CITTAMIND_ENGINE_BASE_URL=
 CITTAMIND_ENGINE_DEFAULT_MODEL=
 CITTAMIND_ENABLE_LIVE_ENGINE=false
@@ -112,24 +110,20 @@ cd /mnt1/0316_results/nlp/llx/code/CittaMind
 
 ## Current MVP Capabilities
 
-- FastAPI backend with `/api/health`, `/api/capabilities`, `/api/chat`, and `/api/tasks`.
+- FastAPI backend with `/api/health`, `/api/capabilities`, `/api/chat`, `/api/chat/stream`, `/api/conversations`, `/api/attachments`, `/api/generated`, and `/api/tasks`.
 - Persistent conversations with independent `?session=` URLs and automatic restore.
 - SSE token streaming with live execution stages and tool traces.
 - Native JSONL sessions with full-history resume and one-time migration from the legacy conversation file.
 - Raw attachment upload (15 MB per file) with image previews and downloads.
 - Three-column Agent workspace with conversation history, chat, and execution inspector.
 - Structured messages for Markdown, code blocks, links, images, and generated artifacts.
-- Capability runner endpoint under `/api/capability/{capability}` for chat, vision, image generation, video generation, speech, and music.
-- Web research tool boundary at `/api/research/web`.
-- Next.js dashboard with Chat Panel, Task Panel, Tool Trace Panel, and Capability Grid.
+- Next.js workspace with conversation history, chat, execution activity, task history, and artifact panels.
 - Live text conversation runtime that returns an answer, task id, tool traces, engine mode, and runtime mode.
-- Capability engine skeleton with chat, vision, image generation, video generation, speech, and music methods.
-- Local engineering runtime boundary for future code and project automation workflows.
+- Capability engine adapter used by runtime tools for web search, image understanding, image generation, video generation, video task lookup, speech, and music.
 
 ## Current Sandbox Areas
 
-- Multimodal capability calls return sandbox responses unless their live contracts are explicitly enabled locally.
-- Image generation, video generation, speech, music, and web research are exposed as capability boundaries and remain sandboxed in the MVP until each live contract is confirmed.
+- Capability adapter methods return sandbox responses when live execution is not configured.
 - Text chat requires a configured live engine and never falls back to a hard-coded response.
 
 ## Roadmap
@@ -139,6 +133,6 @@ See [docs/roadmap.md](docs/roadmap.md).
 ## Runtime Integration Principles
 
 - Product logic must stay outside private runtime copies.
-- Runtime execution should go through adapter and wrapper boundaries.
+- Runtime execution should go through backend adapter boundaries.
 - Credentials belong only in a local untracked `.env`.
 - API keys must not be hard-coded in code, docs, tests, logs, or committed configuration.
