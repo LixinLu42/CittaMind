@@ -6,7 +6,7 @@ $DevScript = Join-Path $Root "scripts\dev.ps1"
 & $DevScript
 
 $BackendUrl = "http://127.0.0.1:8100/api/health"
-$FrontendUrl = "http://127.0.0.1:3100"
+$FrontendUrl = "http://127.0.0.1:10003"
 $Deadline = (Get-Date).AddSeconds(60)
 $BackendReady = $false
 $FrontendReady = $false
@@ -40,5 +40,5 @@ if (-not $BackendReady -or -not $FrontendReady) {
 }
 
 Write-Host "CittaMind is ready."
-Write-Host "Frontend: http://127.0.0.1:3100"
+Write-Host "Frontend: http://127.0.0.1:10003"
 Write-Host "Backend:  http://127.0.0.1:8100"

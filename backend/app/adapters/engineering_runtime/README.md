@@ -7,4 +7,5 @@ Rules:
 - Do not import private runtime internals throughout the backend.
 - Call the integration wrapper from here.
 - Keep CittaMind product logic outside private runtime copies.
-- The MVP returns a sandbox result.
+- Text conversations execute through the vendored runtime's native engine and session store.
+- The generic project task wrapper remains sandboxed until its subprocess boundary is enabled.

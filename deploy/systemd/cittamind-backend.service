@@ -1,0 +1,16 @@
+[Unit]
+Description=CittaMind FastAPI backend
+After=network.target
+
+[Service]
+Type=simple
+User=maintain
+Group=maintain
+WorkingDirectory=/mnt1/0316_results/nlp/llx/code/CittaMind
+EnvironmentFile=/mnt1/0316_results/nlp/llx/code/CittaMind/.env
+ExecStart=/mnt1/0316_results/nlp/llx/code/CittaMind/.venv/bin/python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8100
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

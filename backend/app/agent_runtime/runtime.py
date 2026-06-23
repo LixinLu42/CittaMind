@@ -1,66 +1,73 @@
 from __future__ import annotations
 
+import asyncio
+from collections.abc import Awaitable, Callable
+from queue import Empty, Queue
+from threading import Thread
 from uuid import uuid4
 
-from backend.app.adapters.capability_engine.client import CapabilityEngineClient
 from backend.app.adapters.engineering_runtime.client import EngineeringRuntimeClient
 from backend.app.agent_runtime.session import resolve_session
 from backend.app.agent_runtime.tool_router import ToolRouter
 from backend.app.config import Settings
-from backend.app.schemas import ChatRequest, ChatResponse, ToolTrace
-from backend.app.storage import task_store
+from backend.app.schemas import Attachment, ChatRequest, ChatResponse, ToolTrace
+from backend.app.storage import get_conversation_store, task_store
 
 
+ProgressCallback = Callable[[str, dict[str, object]], Awaitable[None]]
 class AgentRuntime:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
-        self.capability_engine = CapabilityEngineClient(settings)
-        self.engineering_runtime = EngineeringRuntimeClient(settings)
+        self.conversations = get_conversation_store()
+        self.engineering_runtime = EngineeringRuntimeClient(settings, self.conversations)
         self.tools = ToolRouter()
 
-    async def chat(self, request: ChatRequest) -> ChatResponse:
+    async def chat(self, request: ChatRequest, progress: ProgressCallback | None = None) -> ChatResponse:
         session = resolve_session(request.session_id, request.project_id)
+        conversation = self.conversations.ensure(session.id, session.project_id)
         task_id = f"task_{uuid4().hex[:10]}"
         traces: list[ToolTrace] = []
 
-        runtime_result = await self.engineering_runtime.run_task(
-            request.message,
-            context={"session_id": session.id, "project_id": session.project_id},
-        )
-        traces.append(
-            self.tools.trace(
-                "runtime_planner",
-                "Prepare local execution boundary",
-                runtime_result["summary"],
-                mode="sandbox",
-            )
-        )
+        if progress:
+            await progress("status", {"stage": "planning", "status": "running"})
 
-        engine_result = await self.capability_engine.chat(request.message)
-        traces.append(
-            self.tools.trace(
-                "conversation_engine",
-                "Route chat prompt through the intelligence engine",
-                engine_result.get("text") or engine_result.get("note") or "Sandbox response generated",
-                mode=engine_result["mode"],
-            )
+        context_trace = self.tools.trace(
+            "conversation_context",
+            "Restore conversation context",
+            f"Loaded {len(conversation.messages)} previous messages",
+            mode="production",
         )
+        traces.append(context_trace)
+        if progress:
+            await progress("trace", context_trace.model_dump(mode="json"))
+            await progress("status", {"stage": "executing", "status": "running"})
 
-        if self._looks_like_research(request.message):
-            research_result = await self.capability_engine.web_research(request.message)
-            traces.append(
-                self.tools.trace(
-                    "web_research",
-                    "Detect research intent",
-                    research_result["results"][0]["snippet"],
-                    mode=research_result["mode"],
-                )
+        if progress:
+            await progress("status", {"stage": "responding", "status": "running"})
+
+        try:
+            engine_result = await self._run_conversation_threaded(
+                session_id=session.id,
+                project_id=session.project_id,
+                message=request.message,
+                attachments=request.attachments,
+                task_id=task_id,
+                progress=progress,
             )
+        except Exception as exc:
+            raise RuntimeError("智能服务暂时不可用，请稍后重试。") from exc
 
-        answer = (
-            "CittaMind has completed the local orchestration flow for your request. "
-            "The workspace routed the task through planning, capability execution, and tool tracing."
+        answer = str(engine_result["answer"])
+        engine_trace = self.tools.trace(
+            "response_generation",
+            "Generate the assistant response",
+            "Response completed",
+            mode=str(engine_result["mode"]),
         )
+        traces.append(engine_trace)
+        if progress:
+            await progress("trace", engine_trace.model_dump(mode="json"))
+
         task_store.add_completed(
             task_id=task_id,
             title=request.message[:80],
@@ -73,11 +80,56 @@ class AgentRuntime:
             task_id=task_id,
             session_id=session.id,
             tool_traces=traces,
-            engine_mode=engine_result["mode"],
-            runtime_mode=runtime_result["mode"],
+            engine_mode=str(engine_result["mode"]),
+            runtime_mode="production",
         )
 
-    @staticmethod
-    def _looks_like_research(message: str) -> bool:
-        lowered = message.lower()
-        return any(token in lowered for token in ("search", "research", "web", "网页", "搜索"))
+    async def _run_conversation_threaded(
+        self,
+        *,
+        session_id: str,
+        project_id: str | None,
+        message: str,
+        attachments: list[Attachment],
+        task_id: str,
+        progress: ProgressCallback | None,
+    ) -> dict[str, object]:
+        queue: Queue[tuple[str, dict[str, object] | None]] = Queue()
+        result: dict[str, object] = {}
+        error: list[BaseException] = []
+
+        def emit(event: str, payload: dict[str, object]) -> None:
+            queue.put((event, payload))
+
+        def worker() -> None:
+            try:
+                result.update(
+                    self.engineering_runtime.run_conversation(
+                        session_id=session_id,
+                        project_id=project_id,
+                        message=message,
+                        attachments=attachments,
+                        task_id=task_id,
+                        emit=emit,
+                    )
+                )
+            except BaseException as exc:
+                error.append(exc)
+            finally:
+                queue.put(("_done", None))
+
+        Thread(target=worker, name=f"cittamind-{session_id}", daemon=True).start()
+        while True:
+            try:
+                event, payload = queue.get_nowait()
+            except Empty:
+                await asyncio.sleep(0.01)
+                continue
+            if event == "_done":
+                break
+            if progress and payload is not None:
+                await progress(event, payload)
+
+        if error:
+            raise error[0]
+        return result

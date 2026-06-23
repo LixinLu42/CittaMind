@@ -6,8 +6,8 @@ import os
 from pathlib import Path
 
 
-ROOT_DIR = Path(__file__).resolve().parents[2]
-PROJECT_DIR = ROOT_DIR.parent
+PROJECT_DIR = Path(__file__).resolve().parents[2]
+ROOT_DIR = PROJECT_DIR
 
 
 def _load_dotenv(path: Path) -> None:
@@ -52,22 +52,23 @@ class Settings:
     project_name: str = "CittaMind"
     backend_host: str = "127.0.0.1"
     backend_port: int = 8100
-    frontend_port: int = 3100
+    frontend_port: int = 10003
     cors_origins: tuple[str, ...] = (
-        "http://127.0.0.1:3100",
-        "http://localhost:3100",
+        "http://127.0.0.1:10003",
+        "http://localhost:10003",
     )
     engine_api_key: str = ""
     engine_group_id: str = ""
-    engine_base_url: str = ""
-    engine_default_model: str = "cittamind-default"
+    engine_base_url: str = "https://api.minimax.io/v1"
+    engine_default_model: str = "MiniMax-M3"
+    engine_max_tokens: int = 2048
     live_engine_enabled: bool = False
     local_runtime_path: Path = PROJECT_DIR / "vendor"
     data_dir: Path = PROJECT_DIR / "backend" / "app" / "data"
 
     @property
     def live_engine_configured(self) -> bool:
-        return bool(self.engine_api_key)
+        return bool(self.engine_api_key and self.engine_base_url and self.engine_default_model)
 
 
 @lru_cache(maxsize=1)
@@ -76,9 +77,10 @@ def get_settings() -> Settings:
 
     backend_host = os.getenv("BACKEND_HOST", "127.0.0.1")
     backend_port = int(os.getenv("BACKEND_PORT", "8100"))
-    frontend_port = int(os.getenv("FRONTEND_PORT", "3100"))
-    base_url = _first_env("CITTAMIND_ENGINE_BASE_URL").rstrip("/")
-    default_model = _first_env("CITTAMIND_ENGINE_DEFAULT_MODEL", default="cittamind-default")
+    frontend_port = int(os.getenv("FRONTEND_PORT", "10003"))
+    base_url = _first_env("CITTAMIND_ENGINE_BASE_URL", default="https://api.minimax.io/v1").rstrip("/")
+    default_model = _first_env("CITTAMIND_ENGINE_DEFAULT_MODEL", default="MiniMax-M3")
+    max_tokens = int(os.getenv("CITTAMIND_ENGINE_MAX_TOKENS", "2048"))
     runtime_path = Path(_first_env("CITTAMIND_LOCAL_RUNTIME_PATH", default="./vendor"))
     data_dir = Path(os.getenv("CITTAMIND_DATA_DIR", "./backend/app/data"))
 
@@ -99,6 +101,7 @@ def get_settings() -> Settings:
         engine_group_id=_first_env("CITTAMIND_ENGINE_GROUP_ID"),
         engine_base_url=base_url,
         engine_default_model=default_model,
+        engine_max_tokens=max_tokens,
         live_engine_enabled=_first_env_bool("CITTAMIND_ENABLE_LIVE_ENGINE", default=False),
         local_runtime_path=runtime_path,
         data_dir=data_dir,

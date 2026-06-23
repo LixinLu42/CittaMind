@@ -4,7 +4,7 @@ CittaMind is a commercial AI Agent workspace for multimodal automation, project 
 
 ## Positioning
 
-CittaMind is built as a local MVP first. The current implementation focuses on project structure, frontend-backend connectivity, sandbox Agent responses, task traces, and clean capability boundaries for future live integrations.
+CittaMind is built as a local-first workspace. Text conversations use the vendored runtime's native session and engine layers, while multimodal and research features remain behind independent capability boundaries.
 
 ## Directory Structure
 
@@ -69,9 +69,12 @@ Run project checks with:
 
 ## Local URLs
 
-- Frontend: http://127.0.0.1:3100
-- Backend: http://127.0.0.1:8100
-- Health check: http://127.0.0.1:8100/api/health
+- Application: http://127.0.0.1:10003
+- Health check: http://127.0.0.1:10003/api/health
+- Internal backend: http://127.0.0.1:8100
+
+The application has one fixed public port: `10003`. Next.js serves the UI and
+proxies same-origin `/api/*` requests to the loopback-only FastAPI service.
 
 ## Environment Variables
 
@@ -87,26 +90,47 @@ CITTAMIND_LOCAL_RUNTIME_PATH=
 CITTAMIND_DATA_DIR=./backend/app/data
 BACKEND_HOST=127.0.0.1
 BACKEND_PORT=8100
-FRONTEND_PORT=3100
-NEXT_PUBLIC_BACKEND_URL=http://127.0.0.1:8100
+FRONTEND_PORT=10003
+BACKEND_INTERNAL_URL=http://127.0.0.1:8100
+NEXT_PUBLIC_BACKEND_URL=
+```
+
+## Linux Deployment
+
+The production deployment is fixed to:
+
+- Directory: `/mnt1/0316_results/nlp/llx/code/CittaMind`
+- Public port: `10003`
+- Services: `cittamind-backend.service` and `cittamind-frontend.service`
+
+On the target server, run:
+
+```bash
+cd /mnt1/0316_results/nlp/llx/code/CittaMind
+./deploy/install.sh
 ```
 
 ## Current MVP Capabilities
 
 - FastAPI backend with `/api/health`, `/api/capabilities`, `/api/chat`, and `/api/tasks`.
+- Persistent conversations with independent `?session=` URLs and automatic restore.
+- SSE token streaming with live execution stages and tool traces.
+- Native JSONL sessions with full-history resume and one-time migration from the legacy conversation file.
+- Raw attachment upload (15 MB per file) with image previews and downloads.
+- Three-column Agent workspace with conversation history, chat, and execution inspector.
+- Structured messages for Markdown, code blocks, links, images, and generated artifacts.
 - Capability runner endpoint under `/api/capability/{capability}` for chat, vision, image generation, video generation, speech, and music.
 - Web research tool boundary at `/api/research/web`.
 - Next.js dashboard with Chat Panel, Task Panel, Tool Trace Panel, and Capability Grid.
-- Sandbox Agent runtime that returns an answer, task id, tool traces, engine mode, and runtime mode.
+- Live text conversation runtime that returns an answer, task id, tool traces, engine mode, and runtime mode.
 - Capability engine skeleton with chat, vision, image generation, video generation, speech, and music methods.
 - Local engineering runtime boundary for future code and project automation workflows.
 
 ## Current Sandbox Areas
 
-- `/api/chat` returns a sandbox Agent response.
-- Capability calls return sandbox responses and do not call external services unless live execution is explicitly enabled locally.
+- Multimodal capability calls return sandbox responses unless their live contracts are explicitly enabled locally.
 - Image generation, video generation, speech, music, and web research are exposed as capability boundaries and remain sandboxed in the MVP until each live contract is confirmed.
-- Tool traces are simulated for local workflow visibility.
+- Text chat requires a configured live engine and never falls back to a hard-coded response.
 
 ## Roadmap
 

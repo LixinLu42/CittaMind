@@ -7,7 +7,9 @@
     "check": "powershell -ExecutionPolicy Bypass -File scripts/check.ps1",
     "frontend:dev": "pnpm --filter @cittamind/frontend dev",
     "frontend:build": "pnpm --filter @cittamind/frontend build",
+    "frontend:start": "pnpm --filter @cittamind/frontend start --hostname 0.0.0.0 --port 10003",
     "frontend:typecheck": "pnpm --filter @cittamind/frontend typecheck",
-    "backend:dev": "python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8100 --reload"
+    "backend:dev": "python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8100 --reload",
+    "backend:start": "python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8100"
   }
 }

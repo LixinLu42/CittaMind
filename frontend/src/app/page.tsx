@@ -1,235 +1,186 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import {
-  CheckCircle2,
-  Globe2,
-  Layers3,
-  ListTodo,
-  MessageSquare,
-  RefreshCcw,
-  Route,
-  Shapes,
-  X
-} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { CheckCircle2, Globe2, Layers3, LoaderCircle, PanelLeft, PanelRight, WifiOff } from "lucide-react";
 import { ChatPanel } from "../components/ChatPanel";
-import { api, type Capability, type Task, type ToolTrace } from "../lib/api";
-import { dictionaries, type AppCopy, type Locale } from "../lib/i18n";
-
-type DetailPanel = "tasks" | "traces" | null;
-
-const taskStatusKey = (status: string): keyof AppCopy["tasks"] => {
-  if (status === "completed" || status === "running" || status === "queued" || status === "failed") {
-    return status;
-  }
-  return "completed";
-};
-
-const traceLabel = (tool: string, copy: AppCopy) => {
-  const keys = Object.keys(copy.capabilities.names) as Array<keyof AppCopy["capabilities"]["names"]>;
-  const capability = keys.find((key) => tool.includes(key));
-  return capability ? copy.capabilities.names[capability] : copy.traces.step;
-};
+import { ConversationSidebar } from "../components/ConversationSidebar";
+import { InspectorPanel } from "../components/InspectorPanel";
+import {
+  api,
+  type Capability,
+  type Conversation,
+  type ConversationSummary,
+  type Task,
+  type ToolTrace
+} from "../lib/api";
+import { dictionaries, type Locale } from "../lib/i18n";
 
 export default function Home() {
   const [locale, setLocale] = useState<Locale>("zh");
   const [capabilities, setCapabilities] = useState<Capability[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [traces, setTraces] = useState<ToolTrace[]>([]);
+  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [conversation, setConversation] = useState<Conversation | null>(null);
   const [status, setStatus] = useState<"connecting" | "online" | "unavailable">("connecting");
-  const [detailPanel, setDetailPanel] = useState<DetailPanel>(null);
-  const [toolsOpen, setToolsOpen] = useState(false);
+  const [stage, setStage] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
   const t = dictionaries[locale];
 
-  const refreshTasks = async () => {
-    const response = await api.tasks();
-    setTasks(response.tasks);
+  const updateUrl = (sessionId?: string) => {
+    const url = new URL(window.location.href);
+    if (sessionId) url.searchParams.set("session", sessionId);
+    else url.searchParams.delete("session");
+    window.history.replaceState({}, "", url);
+    if (sessionId) window.localStorage.setItem("cittamind:last-session", sessionId);
+    else window.localStorage.removeItem("cittamind:last-session");
+  };
+
+  const refreshConversations = async () => {
+    const response = await api.conversations();
+    setConversations(response.conversations);
+    return response.conversations;
+  };
+
+  const selectConversation = async (sessionId: string) => {
+    const next = await api.conversation(sessionId);
+    setConversation(next);
+    setTraces([]);
+    updateUrl(sessionId);
+    setSidebarOpen(false);
+  };
+
+  const createConversation = async () => {
+    const created = await api.createConversation(locale === "zh" ? "新对话" : "New conversation");
+    setConversation(created);
+    setTraces([]);
+    updateUrl(created.id);
+    await refreshConversations();
+    setSidebarOpen(false);
+    return created;
+  };
+
+  const deleteConversation = async (sessionId: string) => {
+    if (!window.confirm(locale === "zh" ? "删除这个对话？" : "Delete this conversation?")) return;
+    await api.deleteConversation(sessionId);
+    const remaining = await refreshConversations();
+    if (conversation?.id === sessionId) {
+      if (remaining[0]) await selectConversation(remaining[0].id);
+      else {
+        setConversation(null);
+        updateUrl();
+      }
+    }
+  };
+
+  const refreshActiveConversation = async (sessionId: string) => {
+    const [nextConversation] = await Promise.all([
+      api.conversation(sessionId),
+      refreshConversations(),
+      api.tasks().then((response) => setTasks(response.tasks))
+    ]);
+    setConversation(nextConversation);
   };
 
   useEffect(() => {
     let mounted = true;
-    Promise.all([api.health(), api.capabilities(), api.tasks()])
-      .then(([, capabilityResponse, taskResponse]) => {
+    const savedLocale = window.localStorage.getItem("cittamind:locale");
+    if (savedLocale === "zh" || savedLocale === "en") setLocale(savedLocale);
+
+    Promise.all([api.health(), api.capabilities(), api.tasks(), api.conversations()])
+      .then(async ([, capabilityResponse, taskResponse, conversationResponse]) => {
         if (!mounted) return;
         setCapabilities(capabilityResponse.capabilities);
         setTasks(taskResponse.tasks);
+        setConversations(conversationResponse.conversations);
         setStatus("online");
+
+        const querySession = new URLSearchParams(window.location.search).get("session");
+        const savedSession = window.localStorage.getItem("cittamind:last-session");
+        const target = querySession ?? savedSession ?? conversationResponse.conversations[0]?.id;
+        if (target) {
+          try {
+            const restored = await api.conversation(target);
+            if (mounted) {
+              setConversation(restored);
+              updateUrl(restored.id);
+            }
+          } catch {
+            updateUrl();
+          }
+        }
       })
-      .catch(() => {
-        if (!mounted) return;
-        setStatus("unavailable");
-      });
-    return () => {
-      mounted = false;
-    };
+      .catch(() => mounted && setStatus("unavailable"));
+    return () => { mounted = false; };
   }, []);
 
-  const closeDetails = () => setDetailPanel(null);
+  const changeLocale = (next: Locale) => {
+    setLocale(next);
+    window.localStorage.setItem("cittamind:locale", next);
+  };
+
+  const artifacts = useMemo(
+    () => conversation?.messages.flatMap((message) => message.artifacts ?? []) ?? [],
+    [conversation]
+  );
+
+  const StatusIcon = status === "online" ? CheckCircle2 : status === "unavailable" ? WifiOff : LoaderCircle;
 
   return (
     <main className="app-shell">
       <header className="app-header">
-        <div className="brand">
-          <span className="brand-symbol">
-            <Layers3 aria-hidden="true" size={19} />
-          </span>
-          <strong>CittaMind</strong>
+        <div className="brand"><span className="brand-symbol"><Layers3 size={18} /></span><strong>CittaMind</strong></div>
+        <div className="header-conversation">
+          <button className="mobile-panel-button" onClick={() => setSidebarOpen(true)} aria-label={locale === "zh" ? "打开会话" : "Open conversations"}><PanelLeft size={18} /></button>
+          <div><small>{locale === "zh" ? "当前对话" : "Current conversation"}</small><strong>{conversation?.title ?? (locale === "zh" ? "新对话" : "New conversation")}</strong></div>
         </div>
-
-        <nav className="top-nav" aria-label="CittaMind navigation">
-          <button
-            className={!detailPanel && !toolsOpen ? "active" : ""}
-            type="button"
-            onClick={() => {
-              closeDetails();
-              setToolsOpen(false);
-            }}
-          >
-            <MessageSquare aria-hidden="true" size={16} />
-            {t.nav.workspace}
-          </button>
-          <button
-            className={detailPanel === "tasks" ? "active" : ""}
-            type="button"
-            onClick={() => {
-              setToolsOpen(false);
-              setDetailPanel("tasks");
-              void refreshTasks();
-            }}
-          >
-            <ListTodo aria-hidden="true" size={16} />
-            {t.nav.tasks}
-          </button>
-          <button
-            className={toolsOpen ? "active" : ""}
-            type="button"
-            onClick={() => {
-              closeDetails();
-              setToolsOpen(true);
-            }}
-          >
-            <Shapes aria-hidden="true" size={16} />
-            {t.nav.capabilities}
-          </button>
-          <button
-            className={detailPanel === "traces" ? "active" : ""}
-            type="button"
-            onClick={() => {
-              setToolsOpen(false);
-              setDetailPanel("traces");
-            }}
-          >
-            <Route aria-hidden="true" size={16} />
-            {t.nav.traces}
-          </button>
-        </nav>
-
         <div className="header-controls">
-          <span className={`connection-status ${status}`}>
-            <CheckCircle2 aria-hidden="true" size={14} />
-            {t.status[status]}
-          </span>
+          <span className={`connection-status ${status}`}><StatusIcon className={status === "connecting" ? "spinner" : ""} size={14} />{t.status[status]}</span>
           <div className="language-control" aria-label={t.languageLabel}>
-            <Globe2 aria-hidden="true" size={15} />
-            <button className={locale === "zh" ? "active" : ""} type="button" onClick={() => setLocale("zh")}>
-              {t.languageChinese}
-            </button>
-            <button className={locale === "en" ? "active" : ""} type="button" onClick={() => setLocale("en")}>
-              {t.languageEnglish}
-            </button>
+            <Globe2 size={14} />
+            <button className={locale === "zh" ? "active" : ""} onClick={() => changeLocale("zh")}>中文</button>
+            <button className={locale === "en" ? "active" : ""} onClick={() => changeLocale("en")}>EN</button>
           </div>
+          <button className="mobile-panel-button" onClick={() => setInspectorOpen(true)} aria-label={locale === "zh" ? "打开执行面板" : "Open inspector"}><PanelRight size={18} /></button>
         </div>
       </header>
 
-      <ChatPanel
-        copy={t}
-        capabilities={capabilities}
-        toolsOpen={toolsOpen}
-        onToolsOpenChange={setToolsOpen}
-        onTraces={(nextTraces) => {
-          setTraces(nextTraces);
-          void refreshTasks().catch(() => undefined);
-        }}
-      />
+      <div className="workspace-layout">
+        <ConversationSidebar
+          locale={locale}
+          conversations={conversations}
+          activeId={conversation?.id}
+          open={sidebarOpen}
+          onClose={() => setSidebarOpen(false)}
+          onNew={() => void createConversation()}
+          onSelect={(id) => void selectConversation(id)}
+          onDelete={(id) => void deleteConversation(id)}
+        />
 
-      {detailPanel ? (
-        <div className="drawer-layer" role="presentation" onMouseDown={closeDetails}>
-          <aside
-            className="detail-drawer"
-            role="dialog"
-            aria-modal="true"
-            aria-label={detailPanel === "tasks" ? t.tasks.title : t.traces.title}
-            onMouseDown={(event) => event.stopPropagation()}
-          >
-            <div className="drawer-header">
-              <div>
-                <span className="drawer-kicker">CittaMind</span>
-                <h2>{detailPanel === "tasks" ? t.tasks.title : t.traces.title}</h2>
-              </div>
-              <div className="drawer-actions">
-                {detailPanel === "tasks" ? (
-                  <button
-                    className="icon-button quiet"
-                    type="button"
-                    onClick={() => void refreshTasks()}
-                    title={t.tasks.refresh}
-                    aria-label={t.tasks.refresh}
-                  >
-                    <RefreshCcw aria-hidden="true" size={17} />
-                  </button>
-                ) : null}
-                <button
-                  className="icon-button quiet"
-                  type="button"
-                  onClick={closeDetails}
-                  title={t.common.close}
-                  aria-label={t.common.close}
-                >
-                  <X aria-hidden="true" size={18} />
-                </button>
-              </div>
-            </div>
+        <ChatPanel
+          locale={locale}
+          copy={t}
+          capabilities={capabilities}
+          conversation={conversation}
+          onEnsureConversation={createConversation}
+          onConversationUpdated={refreshActiveConversation}
+          onTraces={setTraces}
+          onStage={setStage}
+        />
 
-            <div className="drawer-content">
-              {detailPanel === "tasks" ? (
-                tasks.length === 0 ? (
-                  <div className="drawer-empty">{t.tasks.empty}</div>
-                ) : (
-                  <ul className="compact-list">
-                    {tasks.map((task) => (
-                      <li key={task.id}>
-                        <div className="list-meta">
-                          <span className={`status-dot ${task.status}`} />
-                          <span>{t.tasks[taskStatusKey(task.status)]}</span>
-                          <time>{new Date(task.created_at).toLocaleString(locale === "zh" ? "zh-CN" : "en-US")}</time>
-                        </div>
-                        <strong>{task.title}</strong>
-                        <p>{task.summary}</p>
-                      </li>
-                    ))}
-                  </ul>
-                )
-              ) : traces.length === 0 ? (
-                <div className="drawer-empty">{t.traces.empty}</div>
-              ) : (
-                <ul className="compact-list trace-list">
-                  {traces.map((trace) => (
-                    <li key={trace.id}>
-                      <div className="list-meta">
-                        <span className={`status-dot ${trace.status}`} />
-                        <span>{traceLabel(trace.tool, t)}</span>
-                        <time>{trace.duration_ms} ms</time>
-                      </div>
-                      <strong>{traceLabel(trace.tool, t)}</strong>
-                      <p>{t.traces.completed}</p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </aside>
-        </div>
-      ) : null}
+        <InspectorPanel
+          locale={locale}
+          tasks={tasks}
+          traces={traces}
+          artifacts={artifacts}
+          stage={stage}
+          open={inspectorOpen}
+          onClose={() => setInspectorOpen(false)}
+        />
+      </div>
+
+      {(sidebarOpen || inspectorOpen) ? <button className="mobile-scrim" onClick={() => { setSidebarOpen(false); setInspectorOpen(false); }} aria-label={t.common.close} /> : null}
     </main>
   );
 }

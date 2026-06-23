@@ -45,6 +45,22 @@ class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1)
     session_id: str | None = None
     project_id: str | None = None
+    attachments: list["Attachment"] = Field(default_factory=list)
+
+
+class Attachment(BaseModel):
+    id: str
+    name: str
+    url: str
+    mime_type: str = "application/octet-stream"
+    size: int = 0
+
+
+class Artifact(BaseModel):
+    name: str
+    kind: Literal["file", "image", "link", "data"] = "file"
+    url: str
+    mime_type: str = "application/octet-stream"
 
 
 class ToolTrace(BaseModel):
@@ -64,6 +80,55 @@ class ChatResponse(BaseModel):
     tool_traces: list[ToolTrace]
     engine_mode: str = "sandbox"
     runtime_mode: str = "sandbox"
+
+
+class ConversationMessage(BaseModel):
+    id: str = Field(default_factory=lambda: f"message_{uuid4().hex[:10]}")
+    role: Literal["user", "agent"]
+    content: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    attachments: list[Attachment] = Field(default_factory=list)
+    artifacts: list[Artifact] = Field(default_factory=list)
+    task_id: str | None = None
+
+
+class Conversation(BaseModel):
+    id: str = Field(default_factory=lambda: f"session_{uuid4().hex[:10]}")
+    title: str = "新对话"
+    project_id: str | None = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    messages: list[ConversationMessage] = Field(default_factory=list)
+
+
+class ConversationSummary(BaseModel):
+    id: str
+    title: str
+    project_id: str | None = None
+    created_at: datetime
+    updated_at: datetime
+    message_count: int = 0
+
+
+class ConversationsResponse(BaseModel):
+    conversations: list[ConversationSummary]
+
+
+class CreateConversationRequest(BaseModel):
+    title: str = "新对话"
+    project_id: str | None = None
+
+
+class UpdateConversationRequest(BaseModel):
+    title: str = Field(..., min_length=1, max_length=120)
+
+
+class AppendConversationMessageRequest(BaseModel):
+    role: Literal["user", "agent"]
+    content: str
+    attachments: list[Attachment] = Field(default_factory=list)
+    artifacts: list[Artifact] = Field(default_factory=list)
+    task_id: str | None = None
 
 
 class Task(BaseModel):

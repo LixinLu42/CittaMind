@@ -37,6 +37,12 @@ export const dictionaries = {
       ready: "就绪",
       running: "处理中",
       initial: "我可以协助对话、研究、创作和项目执行。",
+      starters: [
+        { title: "分析项目", description: "梳理代码结构与风险", prompt: "请分析当前项目的结构、核心模块和主要风险。" },
+        { title: "网页研究", description: "收集信息并整理来源", prompt: "研究商业 AI Agent 产品的主要方向，并整理关键结论。" },
+        { title: "生成视觉", description: "创建产品视觉方案", prompt: "为 CittaMind 设计一套商业 AI 工作台视觉方案。" },
+        { title: "编写代码", description: "规划并完成工程任务", prompt: "检查项目并提出下一步最有价值的工程优化。" }
+      ],
       starter: "",
       placeholder: "给 CittaMind 发送消息",
       tools: "选择能力",
@@ -138,6 +144,12 @@ export const dictionaries = {
       ready: "Ready",
       running: "Working",
       initial: "I can help with conversation, research, creation, and project execution.",
+      starters: [
+        { title: "Analyze project", description: "Map structure and risks", prompt: "Analyze the current project structure, core modules, and major risks." },
+        { title: "Web research", description: "Gather and organize sources", prompt: "Research the main directions in commercial AI agents and summarize the findings." },
+        { title: "Create visuals", description: "Develop a product visual", prompt: "Design a commercial AI workspace visual direction for CittaMind." },
+        { title: "Write code", description: "Plan and execute engineering", prompt: "Inspect the project and propose the highest-value engineering improvement." }
+      ],
       starter: "",
       placeholder: "Message CittaMind",
       tools: "Choose a capability",

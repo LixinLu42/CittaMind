@@ -7,9 +7,13 @@
 - Product logic must not be added under private runtime copies.
 - Backend code should call the runtime through adapter and wrapper boundaries.
 
-## Current MVP
+## Current Integration
 
-The wrapper returns a sandbox result. It verifies the runtime path boundary but does not execute the runtime. The current private copy has not been modified for CittaMind product logic.
+- Text chat is executed through the runtime's native `Engine`.
+- Conversation persistence and resume use the runtime's native `SessionStore` JSONL format.
+- CittaMind adds Web/API metadata through a subclass in the backend adapter; no source file under `vendor/cc-mini` is edited.
+- The old `conversations.json` store is imported once into native sessions and is no longer an active data source.
+- The generic project-automation wrapper remains sandboxed until its subprocess/tool boundary is finalized.
 
 ## Future Patch Policy
 

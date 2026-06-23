@@ -76,7 +76,7 @@ Normalize-PathEnvironment
 
 $BackendHost = if ($env:BACKEND_HOST) { $env:BACKEND_HOST } else { "127.0.0.1" }
 $BackendPort = if ($env:BACKEND_PORT) { $env:BACKEND_PORT } else { "8100" }
-$FrontendPort = if ($env:FRONTEND_PORT) { $env:FRONTEND_PORT } else { "3100" }
+$FrontendPort = if ($env:FRONTEND_PORT) { $env:FRONTEND_PORT } else { "10003" }
 $Python = Resolve-Python
 $PnpmCommand = Resolve-PnpmCommand
 $PnpmExe = $PnpmCommand[0]

@@ -1,0 +1,125 @@
+from __future__ import annotations
+
+from pathlib import Path
+from types import SimpleNamespace
+
+from backend.app.adapters.engineering_runtime.client import EngineeringRuntimeClient, _configure_live_request
+from backend.app.config import PROJECT_DIR, Settings
+from backend.app.storage import ConversationStore
+
+
+class FakeEngine:
+    def __init__(self, *, session_store, **kwargs) -> None:
+        self._session_store = session_store
+        self._messages = []
+        self._last = ""
+
+    def set_messages(self, messages) -> None:
+        self._messages = list(messages)
+
+    def submit(self, user_input):
+        self._session_store.append_message({"role": "user", "content": user_input})
+        chunks = ["由 Mini", "Max-M3 和 cc-", "mini 生成"]
+        for chunk in chunks:
+            yield ("text", chunk)
+        self._last = "".join(chunks)
+        self._session_store.append_message({
+            "role": "assistant",
+            "content": [{"type": "text", "text": self._last}],
+        })
+
+    def last_assistant_text(self) -> str:
+        return self._last
+
+
+class FailingEngine(FakeEngine):
+    def submit(self, user_input):
+        self._session_store.append_message({"role": "user", "content": user_input})
+        yield ("error", "provider detail")
+
+
+def test_runtime_uses_session_history_and_sanitizes_product_output(tmp_path: Path) -> None:
+    settings = Settings(
+        engine_api_key="test-key",
+        engine_base_url="https://example.invalid/v1",
+        engine_default_model="test-model",
+        live_engine_enabled=True,
+        local_runtime_path=PROJECT_DIR / "vendor",
+        data_dir=tmp_path,
+    )
+    conversations = ConversationStore(settings)
+    session = conversations.create()
+    client = EngineeringRuntimeClient(settings, conversations)
+    client._modules.engine.Engine = FakeEngine
+    emitted: list[str] = []
+
+    result = client.run_conversation(
+        session_id=session.id,
+        project_id=None,
+        message="你好",
+        attachments=[],
+        task_id="task-test",
+        emit=lambda event, payload: emitted.append(str(payload.get("content", ""))) if event == "token" else None,
+    )
+
+    assert result["answer"] == "由 CittaMind 和 internal runtime 生成"
+    assert "".join(emitted) == result["answer"]
+    restored = conversations.get(session.id)
+    assert restored is not None
+    assert [message.content for message in restored.messages] == ["你好", result["answer"]]
+    assert restored.messages[1].task_id == "task-test"
+
+    second = client.run_conversation(
+        session_id=session.id,
+        project_id=None,
+        message="继续",
+        attachments=[],
+        task_id="task-test-2",
+    )
+    assert second["history_messages"] == 2
+
+
+def test_failed_turn_rolls_back_persisted_user_message(tmp_path: Path) -> None:
+    settings = Settings(
+        engine_api_key="test-key",
+        engine_base_url="https://example.invalid/v1",
+        engine_default_model="test-model",
+        live_engine_enabled=True,
+        local_runtime_path=PROJECT_DIR / "vendor",
+        data_dir=tmp_path,
+    )
+    conversations = ConversationStore(settings)
+    session = conversations.create()
+    client = EngineeringRuntimeClient(settings, conversations)
+    client._modules.engine.Engine = FailingEngine
+
+    try:
+        client.run_conversation(
+            session_id=session.id,
+            project_id=None,
+            message="这条不应被保留",
+            attachments=[],
+            task_id="task-failed",
+        )
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("The failing engine should raise RuntimeError")
+
+    assert conversations.load_engine_messages(session.id) == []
+
+
+def test_live_request_options_are_added_in_the_adapter() -> None:
+    calls = []
+
+    def create(**kwargs):
+        calls.append(kwargs)
+
+    completions = SimpleNamespace(create=create)
+    raw_client = SimpleNamespace(chat=SimpleNamespace(completions=completions))
+    engine = SimpleNamespace(_client=SimpleNamespace(_client=raw_client))
+
+    _configure_live_request(engine)
+    completions.create(model="test", extra_body={"existing": True})
+
+    assert calls == [{"model": "test", "extra_body": {"existing": True, "reasoning_split": True}}]

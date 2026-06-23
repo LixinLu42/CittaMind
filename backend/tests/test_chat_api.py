@@ -1,0 +1,75 @@
+from __future__ import annotations
+
+import asyncio
+import json
+
+import httpx
+
+from backend.app.config import PROJECT_DIR, get_settings
+from backend.app.storage import get_conversation_store
+
+
+class FakeEngine:
+    def __init__(self, *, session_store, **kwargs) -> None:
+        self._session_store = session_store
+        self._last = ""
+
+    def set_messages(self, messages) -> None:
+        self._messages = list(messages)
+
+    def submit(self, user_input):
+        self._session_store.append_message({"role": "user", "content": user_input})
+        for chunk in ("你好，", "这是连续的流式回复。"):
+            self._last += chunk
+            yield ("text", chunk)
+        self._session_store.append_message({
+            "role": "assistant",
+            "content": [{"type": "text", "text": self._last}],
+        })
+
+    def last_assistant_text(self) -> str:
+        return self._last
+
+
+def test_chat_stream_persists_one_native_session(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("CITTAMIND_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("CITTAMIND_LOCAL_RUNTIME_PATH", str(PROJECT_DIR / "vendor"))
+    monkeypatch.setenv("CITTAMIND_ENGINE_API_KEY", "test-key")
+    monkeypatch.setenv("CITTAMIND_ENGINE_BASE_URL", "https://example.invalid/v1")
+    monkeypatch.setenv("CITTAMIND_ENGINE_DEFAULT_MODEL", "test-model")
+    monkeypatch.setenv("CITTAMIND_ENABLE_LIVE_ENGINE", "true")
+    get_settings.cache_clear()
+    get_conversation_store.cache_clear()
+
+    from backend.app.main import app
+
+    store = get_conversation_store()
+    store._modules.engine.Engine = FakeEngine
+
+    async def scenario() -> None:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            created = (await client.post("/api/conversations", json={"title": "新对话"})).json()
+            response = await client.post(
+                "/api/chat/stream",
+                json={"message": "你好", "session_id": created["id"], "attachments": []},
+            )
+
+            assert response.status_code == 200
+            frames = [frame for frame in response.text.split("\n\n") if frame]
+            token_text = ""
+            complete = None
+            for frame in frames:
+                event = next(line[7:] for line in frame.splitlines() if line.startswith("event: "))
+                payload = json.loads(next(line[6:] for line in frame.splitlines() if line.startswith("data: ")))
+                if event == "token":
+                    token_text += payload["content"]
+                elif event == "complete":
+                    complete = payload
+
+            assert token_text == "你好，这是连续的流式回复。"
+            assert complete is not None and complete["answer"] == token_text
+            restored = (await client.get(f"/api/conversations/{created['id']}")).json()
+            assert [message["content"] for message in restored["messages"]] == ["你好", token_text]
+
+    asyncio.run(scenario())

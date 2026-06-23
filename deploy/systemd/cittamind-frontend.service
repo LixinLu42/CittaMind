@@ -1,0 +1,17 @@
+[Unit]
+Description=CittaMind Next.js frontend
+After=network.target cittamind-backend.service
+Wants=cittamind-backend.service
+
+[Service]
+Type=simple
+User=maintain
+Group=maintain
+WorkingDirectory=/mnt1/0316_results/nlp/llx/code/CittaMind
+EnvironmentFile=/mnt1/0316_results/nlp/llx/code/CittaMind/.env
+ExecStart=/usr/bin/pnpm --filter @cittamind/frontend start --hostname 0.0.0.0 --port 10003
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
