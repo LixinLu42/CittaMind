@@ -51,6 +51,7 @@ class AgentRuntime:
                 project_id=session.project_id,
                 message=request.message,
                 attachments=request.attachments,
+                capability_id=request.capability_id,
                 task_id=task_id,
                 progress=progress,
             )
@@ -64,6 +65,9 @@ class AgentRuntime:
             "Response completed",
             mode=str(engine_result["mode"]),
         )
+        for trace in engine_result.get("tool_traces", []):
+            if isinstance(trace, ToolTrace):
+                traces.append(trace)
         traces.append(engine_trace)
         if progress:
             await progress("trace", engine_trace.model_dump(mode="json"))
@@ -80,6 +84,7 @@ class AgentRuntime:
             task_id=task_id,
             session_id=session.id,
             tool_traces=traces,
+            artifacts=list(engine_result.get("artifacts", [])),
             engine_mode=str(engine_result["mode"]),
             runtime_mode="production",
         )
@@ -91,6 +96,7 @@ class AgentRuntime:
         project_id: str | None,
         message: str,
         attachments: list[Attachment],
+        capability_id: str | None,
         task_id: str,
         progress: ProgressCallback | None,
     ) -> dict[str, object]:
@@ -109,6 +115,7 @@ class AgentRuntime:
                         project_id=project_id,
                         message=message,
                         attachments=attachments,
+                        capability_id=capability_id,
                         task_id=task_id,
                         emit=emit,
                     )

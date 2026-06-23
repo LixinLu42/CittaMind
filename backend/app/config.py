@@ -63,12 +63,18 @@ class Settings:
     engine_default_model: str = "MiniMax-M3"
     engine_max_tokens: int = 2048
     live_engine_enabled: bool = False
+    capability_api_host: str = "https://api.minimaxi.com"
+    token_plan_mcp_command: str = ""
     local_runtime_path: Path = PROJECT_DIR / "vendor"
     data_dir: Path = PROJECT_DIR / "backend" / "app" / "data"
 
     @property
     def live_engine_configured(self) -> bool:
         return bool(self.engine_api_key and self.engine_base_url and self.engine_default_model)
+
+    @property
+    def generated_dir(self) -> Path:
+        return self.data_dir / "generated"
 
 
 @lru_cache(maxsize=1)
@@ -79,6 +85,11 @@ def get_settings() -> Settings:
     backend_port = int(os.getenv("BACKEND_PORT", "8100"))
     frontend_port = int(os.getenv("FRONTEND_PORT", "10003"))
     base_url = _first_env("CITTAMIND_ENGINE_BASE_URL", default="https://api.minimax.io/v1").rstrip("/")
+    capability_api_host = _first_env(
+        "CITTAMIND_CAPABILITY_API_HOST",
+        "MINIMAX_API_HOST",
+        default="https://api.minimaxi.com",
+    ).rstrip("/")
     default_model = _first_env("CITTAMIND_ENGINE_DEFAULT_MODEL", default="MiniMax-M3")
     max_tokens = int(os.getenv("CITTAMIND_ENGINE_MAX_TOKENS", "2048"))
     runtime_path = Path(_first_env("CITTAMIND_LOCAL_RUNTIME_PATH", default="./vendor"))
@@ -103,6 +114,8 @@ def get_settings() -> Settings:
         engine_default_model=default_model,
         engine_max_tokens=max_tokens,
         live_engine_enabled=_first_env_bool("CITTAMIND_ENABLE_LIVE_ENGINE", default=False),
+        capability_api_host=capability_api_host,
+        token_plan_mcp_command=os.getenv("CITTAMIND_TOKEN_PLAN_MCP_COMMAND", ""),
         local_runtime_path=runtime_path,
         data_dir=data_dir,
     )

@@ -13,7 +13,7 @@ router = APIRouter(prefix="/api/research", tags=["research"])
 @router.post("/web", response_model=WebResearchResponse)
 async def web_research(request: WebResearchRequest) -> WebResearchResponse:
     client = CapabilityEngineClient(get_settings())
-    result = await client.web_research(request.query, use_live_engine=request.use_live_engine)
+    result = await client.web_search(request.query, use_live_engine=request.use_live_engine)
     trace = ToolRouter().trace(
         "web_research",
         request.query,

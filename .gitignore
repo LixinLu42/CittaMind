@@ -22,6 +22,7 @@ backend/app/data/*.json
 backend/app/data/*.sqlite
 backend/app/data/*.db
 backend/app/data/uploads/
+backend/app/data/generated/
 backend/app/data/sessions/
 backend/app/data/.conversations-json-migrated-*
 

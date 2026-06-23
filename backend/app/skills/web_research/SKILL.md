@@ -2,7 +2,8 @@
 
 Use this skill for search and source gathering workflows.
 
-Current MVP behavior:
+Current behavior:
 
-- Exposes a mock `/api/research/web` endpoint.
-- Keeps the live search engine decision separate from frontend and Agent Runtime code.
+- Registers a web search tool for current/source-backed questions.
+- Uses the capability adapter so the frontend does not need provider-specific logic.
+- Product-facing responses should cite returned result titles/snippets without exposing internal search infrastructure.

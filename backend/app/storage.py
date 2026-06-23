@@ -95,9 +95,10 @@ class ConversationStore:
             def append_message(self, message: dict) -> None:
                 persisted = deepcopy(message)
                 if persisted.get("role") == "assistant" and self._assistant_metadata:
-                    persisted["content"] = _add_metadata_block(
-                        persisted.get("content", ""), self._assistant_metadata
-                    )
+                    if _assistant_message_requests_tool(persisted.get("content", "")):
+                        super().append_message(persisted)
+                        return
+                    persisted["content"] = _add_metadata_block(persisted.get("content", ""), self._assistant_metadata)
                     self._assistant_metadata = None
                 super().append_message(persisted)
 
@@ -410,6 +411,15 @@ def _extract_text(content: Any) -> str:
         str(block.get("text", ""))
         for block in content
         if isinstance(block, dict) and block.get("type") == "text"
+    )
+
+
+def _assistant_message_requests_tool(content: Any) -> bool:
+    if not isinstance(content, list):
+        return False
+    return any(
+        isinstance(block, dict) and block.get("type") == "tool_use"
+        for block in content
     )
 
 

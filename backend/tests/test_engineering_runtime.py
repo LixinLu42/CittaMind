@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -36,6 +37,39 @@ class FailingEngine(FakeEngine):
     def submit(self, user_input):
         self._session_store.append_message({"role": "user", "content": user_input})
         yield ("error", "provider detail")
+
+
+class ToolEngine(FakeEngine):
+    def submit(self, user_input):
+        self._session_store.append_message({"role": "user", "content": user_input})
+        self._session_store.append_message({
+            "role": "assistant",
+            "content": [{"type": "tool_use", "id": "tool_1", "name": "generate_image", "input": {"prompt": "cat"}}],
+        })
+        result = SimpleNamespace(
+            content=json.dumps(
+                {
+                    "ok": True,
+                    "text": "Generated image.",
+                    "artifacts": [
+                        {"name": "cat.png", "kind": "image", "url": "https://example.com/cat.png", "mime_type": "image/png"}
+                    ],
+                }
+            ),
+            is_error=False,
+        )
+        yield ("tool_executing", "generate_image", {"prompt": "cat"}, "Generating image")
+        yield ("tool_result", "generate_image", {"prompt": "cat"}, result)
+        self._session_store.append_message({
+            "role": "user",
+            "content": [{"type": "tool_result", "tool_use_id": "tool_1", "content": result.content, "is_error": False}],
+        })
+        self._last = "已生成图片：https://example.com/cat.png"
+        yield ("text", self._last)
+        self._session_store.append_message({
+            "role": "assistant",
+            "content": [{"type": "text", "text": self._last}],
+        })
 
 
 def test_runtime_uses_session_history_and_sanitizes_product_output(tmp_path: Path) -> None:
@@ -107,6 +141,40 @@ def test_failed_turn_rolls_back_persisted_user_message(tmp_path: Path) -> None:
         raise AssertionError("The failing engine should raise RuntimeError")
 
     assert conversations.load_engine_messages(session.id) == []
+
+
+def test_tool_artifacts_are_returned_and_persisted_on_final_message(tmp_path: Path) -> None:
+    settings = Settings(
+        engine_api_key="test-key",
+        engine_base_url="https://example.invalid/v1",
+        engine_default_model="test-model",
+        live_engine_enabled=True,
+        local_runtime_path=PROJECT_DIR / "vendor",
+        data_dir=tmp_path,
+    )
+    conversations = ConversationStore(settings)
+    session = conversations.create()
+    client = EngineeringRuntimeClient(settings, conversations)
+    client._modules.engine.Engine = ToolEngine
+
+    streamed_traces: list[dict] = []
+    result = client.run_conversation(
+        session_id=session.id,
+        project_id=None,
+        message="生成图片",
+        attachments=[],
+        capability_id="image_generation",
+        task_id="task-image",
+        emit=lambda event, payload: streamed_traces.append(payload) if event == "trace" else None,
+    )
+
+    assert result["artifacts"][0].url == "https://example.com/cat.png"
+    assert result["tool_traces"][0].tool == "generate_image"
+    assert streamed_traces[0]["tool"] == "generate_image"
+    restored = conversations.get(session.id)
+    assert restored is not None
+    assert [message.content for message in restored.messages] == ["生成图片", result["answer"]]
+    assert restored.messages[1].artifacts[0].url == "https://example.com/cat.png"
 
 
 def test_live_request_options_are_added_in_the_adapter() -> None:

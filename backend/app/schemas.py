@@ -46,6 +46,7 @@ class ChatRequest(BaseModel):
     session_id: str | None = None
     project_id: str | None = None
     attachments: list["Attachment"] = Field(default_factory=list)
+    capability_id: CapabilityId | None = None
 
 
 class Attachment(BaseModel):
@@ -78,6 +79,7 @@ class ChatResponse(BaseModel):
     task_id: str
     session_id: str
     tool_traces: list[ToolTrace]
+    artifacts: list[Artifact] = Field(default_factory=list)
     engine_mode: str = "sandbox"
     runtime_mode: str = "sandbox"
 

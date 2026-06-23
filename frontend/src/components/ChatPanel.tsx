@@ -72,18 +72,6 @@ const optimisticMessage = (
   artifacts
 });
 
-const resultArtifact = (name: string, result: Record<string, unknown>): Artifact => ({
-  name: `${name}.json`,
-  kind: "data",
-  url: `data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(result, null, 2))}`,
-  mime_type: "application/json"
-});
-
-function capabilityContent(name: string, result: Record<string, unknown>) {
-  const text = [result.text, result.observation, result.note].find((value) => typeof value === "string");
-  return typeof text === "string" ? text : `## ${name}\n\n任务已完成，结果已整理为可下载产物。`;
-}
-
 function AttachmentCards({ attachments }: { attachments: Attachment[] }) {
   if (!attachments.length) return null;
   return (
@@ -216,53 +204,30 @@ export function ChatPanel({
       const agentEntry = optimisticMessage("agent", "");
       setMessages((current) => [...current, userEntry, agentEntry]);
 
-      if (["chat", "coding_agent", "project_automation"].includes(capabilityId)) {
-        const streamTraces: ToolTrace[] = [];
-        await api.streamChat(
-          { message: prompt, session_id: activeConversation.id, project_id: activeConversation.project_id, attachments },
-          {
-            onStatus: ({ stage }) => onStage(stage),
-            onTrace: (trace) => {
-              streamTraces.push(trace);
-              onTraces([...streamTraces]);
-            },
-            onToken: (content) => updateAgentDraft(agentEntry.id, (current) => current + content),
-            onComplete: (response) => {
-              updateAgentDraft(agentEntry.id, response.answer);
-              onTraces(response.tool_traces);
-            }
+      const streamTraces: ToolTrace[] = [];
+      await api.streamChat(
+        {
+          message: prompt,
+          session_id: activeConversation.id,
+          project_id: activeConversation.project_id,
+          attachments,
+          capability_id: capabilityId
+        },
+        {
+          onStatus: ({ stage }) => onStage(stage),
+          onTrace: (trace) => {
+            streamTraces.push(trace);
+            onTraces([...streamTraces]);
           },
-          controller.signal
-        );
-      } else if (capabilityId === "web_research") {
-        await api.appendMessage(activeConversation.id, { role: "user", content: prompt, attachments });
-        onStage("executing");
-        const response = await api.webResearch(prompt);
-        const citations: Artifact[] = response.results.flatMap((item, index) => {
-          const url = typeof item.url === "string" ? item.url : "";
-          return url.startsWith("http") ? [{ name: String(item.title ?? `Source ${index + 1}`), kind: "link" as const, url, mime_type: "text/html" }] : [];
-        });
-        const content = response.results.map((item, index) => `### ${index + 1}. ${String(item.title ?? "Result")}\n\n${String(item.snippet ?? "")}\n\n${typeof item.url === "string" && item.url.startsWith("http") ? `[查看来源](${item.url})` : ""}`).join("\n\n");
-        updateAgentDraft(agentEntry.id, content);
-        setMessages((current) => current.map((item) => item.id === agentEntry.id ? { ...item, artifacts: citations } : item));
-        onTraces(response.tool_traces);
-        await api.appendMessage(activeConversation.id, { role: "agent", content, artifacts: citations });
-      } else {
-        await api.appendMessage(activeConversation.id, { role: "user", content: prompt, attachments });
-        onStage("executing");
-        const inputs = attachments[0] ? { image_url: attachments[0].url } : {};
-        const response = await api.runCapability(capabilityId, prompt, inputs);
-        const name = copy.capabilities.names[selectedKey];
-        const content = capabilityContent(name, response.result);
-        const assetUrl = typeof response.result.asset_url === "string" ? response.result.asset_url : "";
-        const artifacts: Artifact[] = assetUrl.startsWith("http") || assetUrl.startsWith("/")
-          ? [{ name, kind: capabilityId === "image_generation" ? "image" : "file", url: assetUrl, mime_type: "application/octet-stream" }]
-          : [resultArtifact(name, response.result)];
-        updateAgentDraft(agentEntry.id, content);
-        setMessages((current) => current.map((item) => item.id === agentEntry.id ? { ...item, artifacts } : item));
-        onTraces(response.tool_traces);
-        await api.appendMessage(activeConversation.id, { role: "agent", content, artifacts });
-      }
+          onToken: (content) => updateAgentDraft(agentEntry.id, (current) => current + content),
+          onComplete: (response) => {
+            updateAgentDraft(agentEntry.id, response.answer);
+            setMessages((current) => current.map((item) => item.id === agentEntry.id ? { ...item, artifacts: response.artifacts } : item));
+            onTraces(response.tool_traces);
+          }
+        },
+        controller.signal
+      );
 
       await onConversationUpdated(activeConversation.id);
     } catch (error) {

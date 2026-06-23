@@ -68,6 +68,7 @@ export type ChatResponse = {
   task_id: string;
   session_id: string;
   tool_traces: ToolTrace[];
+  artifacts: Artifact[];
   engine_mode: string;
   runtime_mode: string;
 };
@@ -106,7 +107,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 async function streamChat(
-  payload: { message: string; session_id: string; project_id?: string | null; attachments?: Attachment[] },
+  payload: { message: string; session_id: string; project_id?: string | null; attachments?: Attachment[]; capability_id?: string | null },
   handlers: StreamHandlers,
   signal?: AbortSignal
 ): Promise<ChatResponse> {
