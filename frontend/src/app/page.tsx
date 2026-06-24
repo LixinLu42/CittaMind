@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { CheckCircle2, Gauge, Globe2, Layers3, LoaderCircle, LogOut, PanelLeft, PanelRight, WifiOff } from "lucide-react";
+import { CheckCircle2, Gauge, Globe2, Layers3, LoaderCircle, LogOut, PanelLeft, PanelRight, UserRound, WifiOff } from "lucide-react";
 import { ChatPanel } from "../components/ChatPanel";
 import { ConversationSidebar } from "../components/ConversationSidebar";
 import { InspectorPanel } from "../components/InspectorPanel";
@@ -305,20 +305,27 @@ export default function Home() {
           <div><small>{locale === "zh" ? "当前对话" : "Current conversation"}</small><strong>{conversation?.title ?? (locale === "zh" ? "新对话" : "New conversation")}</strong></div>
         </div>
         <div className="header-controls">
-          <span className={`connection-status ${status}`}><StatusIcon className={status === "connecting" ? "spinner" : ""} size={14} />{t.status[status]}</span>
-          {usageQuota?.enabled ? (
-            <span className={`usage-status ${usageDepleted ? "depleted" : ""}`} title={usageTitle}>
-              <Gauge size={14} />
-              <span>{t.usage.label}</span>
-              <strong>{usageQuota.points_remaining_daily}/{usageQuota.points_limit_daily}</strong>
-              <small>{t.usage.window5h} {usageQuota.points_remaining_5h}</small>
-            </span>
-          ) : null}
-          <button className="icon-button" type="button" onClick={() => void handleLogout()} title={t.auth.logout} aria-label={t.auth.logout}><LogOut size={16} /></button>
-          <div className="language-control" aria-label={t.languageLabel}>
-            <Globe2 size={14} />
-            <button className={locale === "zh" ? "active" : ""} onClick={() => changeLocale("zh")}>中文</button>
-            <button className={locale === "en" ? "active" : ""} onClick={() => changeLocale("en")}>EN</button>
+          <div className="header-control-group system-group">
+            <span className={`connection-status status-pill ${status}`}><StatusIcon className={status === "connecting" ? "spinner" : ""} size={14} />{t.status[status]}</span>
+            {usageQuota?.enabled ? (
+              <span className={`usage-status ${usageDepleted ? "depleted" : ""}`} title={usageTitle}>
+                <Gauge size={14} />
+                <span>{t.usage.label}</span>
+                <strong>{usageQuota.points_remaining_daily}/{usageQuota.points_limit_daily}</strong>
+                <small>{t.usage.window5h} {usageQuota.points_remaining_5h}</small>
+              </span>
+            ) : null}
+          </div>
+          <div className="header-control-group account-group">
+            <span className="account-chip" title="meta123"><span className="account-avatar"><UserRound size={14} /></span><strong>meta123</strong></span>
+            <button className="icon-button logout-button" type="button" onClick={() => void handleLogout()} title={t.auth.logout} aria-label={t.auth.logout}><LogOut size={15} /></button>
+          </div>
+          <div className="header-control-group language-group">
+            <div className="language-control" aria-label={t.languageLabel}>
+              <Globe2 size={14} />
+              <button className={locale === "zh" ? "active" : ""} onClick={() => changeLocale("zh")}>中文</button>
+              <button className={locale === "en" ? "active" : ""} onClick={() => changeLocale("en")}>EN</button>
+            </div>
           </div>
           <button className="mobile-panel-button" onClick={() => setInspectorOpen(true)} aria-label={locale === "zh" ? "打开执行面板" : "Open inspector"}><PanelRight size={18} /></button>
         </div>
