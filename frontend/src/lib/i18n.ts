@@ -16,7 +16,7 @@ export const dictionaries = {
     },
     chat: {
       title: "新对话",
-      running: "处理中",
+      running: "thinking...",
       initial: "我可以协助对话、研究、创作和项目执行。",
       starters: [
         { title: "分析项目", description: "梳理代码结构与风险", prompt: "请分析当前项目的结构、核心模块和主要风险。" },
@@ -75,7 +75,7 @@ export const dictionaries = {
     },
     chat: {
       title: "New chat",
-      running: "Working",
+      running: "thinking...",
       initial: "I can help with conversation, research, creation, and project execution.",
       starters: [
         { title: "Analyze project", description: "Map structure and risks", prompt: "Analyze the current project structure, core modules, and major risks." },
