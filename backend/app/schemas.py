@@ -94,6 +94,7 @@ class ChatResponse(BaseModel):
     artifacts: list[Artifact] = Field(default_factory=list)
     engine_mode: str = "sandbox"
     runtime_mode: str = "sandbox"
+    truncated: bool = False
 
 
 class ConversationMessage(BaseModel):

@@ -126,7 +126,11 @@ a { color: inherit; }
 .markdown-content blockquote { margin: 10px 0; border-left: 3px solid var(--accent); padding: 4px 12px; color: var(--muted); }
 .markdown-image { display: block; max-width: 100%; max-height: 460px; margin: 12px 0; border-radius: var(--radius-lg); }
 .code-block { position: relative; margin: 12px 0; overflow: hidden; border: 1px solid #303732; border-radius: var(--radius-md); background: #202622; color: #edf3ef; }
-.code-language { display: block; padding: 7px 12px; border-bottom: 1px solid #39413c; color: #aeb8b2; font-size: 0.65rem; text-transform: uppercase; }
+.code-block-header { display: flex; min-height: 32px; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid #39413c; padding: 0 7px 0 12px; }
+.code-language { color: #aeb8b2; font-size: 0.65rem; text-transform: uppercase; }
+.code-copy-button { display: inline-flex; height: 24px; align-items: center; gap: 5px; border: 0; border-radius: var(--radius-pill); padding: 0 8px; background: rgba(255, 255, 255, 0.08); color: #dbe4df; font-size: 0.66rem; font-weight: 750; opacity: 0; transition: opacity 120ms ease, background 120ms ease; }
+.code-block:hover .code-copy-button, .code-copy-button:focus { opacity: 1; }
+.code-copy-button:hover { background: rgba(255, 255, 255, 0.14); }
 .code-block pre { margin: 0; overflow-x: auto; padding: 14px; }
 .code-block code { padding: 0; background: transparent; font: 0.78rem/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .loading-message { display: inline-flex; align-items: center; gap: 8px; padding-top: 4px; color: var(--muted); font-size: 0.85rem; }

@@ -78,6 +78,7 @@ export type ChatResponse = {
   artifacts: Artifact[];
   engine_mode: string;
   runtime_mode: string;
+  truncated: boolean;
 };
 
 export type Task = {

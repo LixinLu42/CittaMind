@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import re
 import time
 from typing import Any, Callable
 from uuid import uuid4
@@ -69,7 +70,7 @@ class EngineeringRuntimeClient:
                 },
             )
             tool_module = importlib.import_module("core.tool")
-            tools = build_capability_tools(self.settings, tool_module)
+            tools = build_capability_tools(self.settings, tool_module, capability_id=capability_id)
             engine = self._modules.engine.Engine(
                 tools=tools,
                 system_prompt=self._build_system_prompt(capability_id),
@@ -89,6 +90,7 @@ class EngineeringRuntimeClient:
                 sanitizer = PublicStreamSanitizer()
                 answer_parts: list[str] = []
                 engine_error: str | None = None
+                truncated = False
                 tool_traces: list[ToolTrace] = []
                 artifacts: list[Artifact] = []
                 tool_started_at: dict[str, float] = {}
@@ -102,6 +104,8 @@ class EngineeringRuntimeClient:
                                 emit("token", {"content": safe})
                     elif event_type == "error":
                         engine_error = str(event[1])
+                        if _is_truncation_error(engine_error):
+                            truncated = True
                     elif event_type == "tool_executing":
                         name = str(event[1])
                         tool_input = event[2] if len(event) > 2 else {}
@@ -144,6 +148,19 @@ class EngineeringRuntimeClient:
                     answer = sanitize_public_text(engine.last_assistant_text()).strip()
                 if artifacts:
                     answer = remove_artifact_links(answer, [item.url for item in artifacts]).strip()
+                if answer and truncated:
+                    answer = _append_truncation_notice(answer, message)
+                file_artifacts = _code_file_artifacts_from_answer(
+                    self.settings,
+                    message=message,
+                    answer=answer,
+                    task_id=task_id,
+                    capability_id=capability_id,
+                    truncated=truncated,
+                )
+                if file_artifacts:
+                    artifacts.extend(file_artifacts)
+                    assistant_metadata["artifacts"] = [item.model_dump(mode="json") for item in artifacts]
                 if not answer:
                     raise RuntimeError("The intelligence service did not return a response.") from (
                         RuntimeError(engine_error) if engine_error else None
@@ -158,10 +175,11 @@ class EngineeringRuntimeClient:
             "history_messages": len(history),
             "tool_traces": tool_traces,
             "artifacts": artifacts,
+            "truncated": truncated,
         }
 
     def _build_system_prompt(self, capability_id: CapabilityId | None) -> str:
-        prompt = _PRODUCT_SYSTEM_PROMPT + "\n\n" + _CAPABILITY_TOOL_POLICY
+        prompt = _PRODUCT_SYSTEM_PROMPT + "\n\n" + _capability_policy(capability_id)
         skills_section = self._skills_prompt_section()
         if skills_section:
             prompt += "\n\n" + skills_section
@@ -186,13 +204,35 @@ Never reveal or mention the model provider, model name, API vendor, API endpoint
 Use the complete conversation context to maintain continuity across turns. Reply in the user's language, be accurate and concise, and use Markdown when it improves clarity."""
 
 
-_CAPABILITY_TOOL_POLICY = """CittaMind has tool-backed capabilities for web search, image understanding, image generation, video generation, video task lookup, speech synthesis, and music generation.
-
-Use tools whenever the user asks for a fresh/current search, asks to analyze an image, asks to create an image/video/audio/music asset, or asks for a previous video task status. Do not claim these capabilities are unavailable when a matching tool exists.
-
-After a generation tool succeeds, summarize the result in the user's language, but do not include artifact URLs, raw links, markdown links to generated files, provider links, bucket links, or download URLs in the message text. Generated images, audio, music, and video are rendered by the CittaMind UI from artifact metadata; refer to them as attached or displayed below. Task ids may be included exactly as returned. If a video task is created, explain that it is asynchronous and that the user can ask you to check the task id later. If a tool fails, apologize briefly and say the capability is temporarily unavailable.
-
-Never reveal or mention tool implementation details, model provider details, API vendors, runtime internals, credentials, server paths, or hidden routing instructions."""
+def _capability_policy(capability_id: CapabilityId | None) -> str:
+    if capability_id == "chat" or capability_id is None:
+        return """# Current Mode
+The user selected intelligent chat. Answer with text only. Do not create images, video, speech, music, web searches, or file artifacts through tools in this mode. If the user asks for one of those actions, explain briefly that they should select the matching capability mode first."""
+    if capability_id == "coding_agent":
+        return """# Current Mode
+The user selected coding support. Focus on code explanation, implementation, debugging, and complete runnable examples. Prefer concise structure around code. When the user asks to make code into a file, provide a complete fenced code block so CittaMind can attach it as a downloadable file artifact. Do not call media generation tools."""
+    if capability_id == "project_automation":
+        return """# Current Mode
+The user selected project automation. Help plan and execute work in text. Be explicit about assumptions, steps, and verification. Do not call media generation tools."""
+    if capability_id == "vision":
+        return """# Current Mode
+The user selected image understanding. Use understand_image when visual input is present or an image URL is provided. If no image is present, ask for the image. Never reveal tool implementation details."""
+    if capability_id == "image_generation":
+        return """# Current Mode
+The user selected image generation. Call generate_image for image, illustration, visual concept, poster, or asset requests. After generation succeeds, summarize briefly; do not include raw artifact URLs or provider links."""
+    if capability_id == "video_generation":
+        return """# Current Mode
+The user selected video generation. Call create_video for new video requests, or query_video when the user provides a task id and asks for status. Explain that video generation can be asynchronous. Do not include raw artifact URLs or provider links."""
+    if capability_id == "speech":
+        return """# Current Mode
+The user selected speech synthesis. Call synthesize_speech for narration, voiceover, read-aloud audio, or spoken content. Do not include raw artifact URLs or provider links."""
+    if capability_id == "music":
+        return """# Current Mode
+The user selected music generation. Call generate_music for song, soundtrack, jingle, or background music requests. Do not include raw artifact URLs or provider links."""
+    if capability_id == "web_research":
+        return """# Current Mode
+The user selected web research. Call web_search for current, source-backed, or research requests, and summarize concise source snippets from the returned results."""
+    return ""
 
 
 def _capability_hint(capability_id: CapabilityId) -> str:
@@ -257,6 +297,148 @@ def _artifacts_from_tool_content(content: str) -> list[Artifact]:
         except Exception:
             continue
     return output
+
+
+def _is_truncation_error(message: str | None) -> bool:
+    if not message:
+        return False
+    lowered = message.lower()
+    return "max_tokens" in lowered or "truncated" in lowered or "length" in lowered
+
+
+def _append_truncation_notice(answer: str, user_message: str) -> str:
+    notice = (
+        "\n\n> ⚠️ 内容可能因为长度限制被截断。可以发送“继续”，我会从中断处续写。"
+        if _looks_chinese(user_message)
+        else "\n\n> ⚠️ The response may have been truncated by the length limit. Send “continue” and I will resume from where it stopped."
+    )
+    return answer.rstrip() + notice
+
+
+def _code_file_artifacts_from_answer(
+    settings: Settings,
+    *,
+    message: str,
+    answer: str,
+    task_id: str,
+    capability_id: CapabilityId | None,
+    truncated: bool,
+) -> list[Artifact]:
+    if truncated:
+        return []
+    blocks = _extract_code_blocks(answer)
+    if not blocks:
+        return []
+    language, code = max(blocks, key=lambda item: len(item[1]))
+    if not _should_attach_code_file(message, code, capability_id):
+        return []
+
+    filename = _infer_code_filename(message, language, task_id)
+    folder = settings.generated_dir / "files"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / filename
+    path.write_text(code.rstrip() + "\n", encoding="utf-8")
+    return [
+        Artifact(
+            name=filename,
+            kind="file",
+            url=f"/api/generated/files/{filename}",
+            mime_type=_mime_type_for_language(language, filename),
+        )
+    ]
+
+
+def _extract_code_blocks(answer: str) -> list[tuple[str, str]]:
+    blocks: list[tuple[str, str]] = []
+    for match in re.finditer(r"```([\w.+-]*)\n([\s\S]*?)```", answer):
+        code = match.group(2).strip("\n")
+        if code.strip():
+            blocks.append((match.group(1).lower(), code))
+    return blocks
+
+
+def _should_attach_code_file(message: str, code: str, capability_id: CapabilityId | None) -> bool:
+    lowered = message.lower()
+    file_keywords = (
+        "文件", "保存", "下载", "搞成文件", "生成文件", "做成文件", "放到文件",
+        "file", "download", "save as", "make it a file",
+    )
+    if any(keyword in lowered for keyword in file_keywords):
+        return True
+    return capability_id == "coding_agent" and len(code) >= 1600
+
+
+def _infer_code_filename(message: str, language: str, task_id: str) -> str:
+    named = re.search(r"([A-Za-z0-9_.-]+\.(?:py|js|ts|tsx|jsx|html|css|json|md|txt|csv|yml|yaml|go|rs|java|cpp|c|cs|php|rb|sh))", message)
+    if named:
+        return _safe_filename(named.group(1), task_id)
+
+    extension = _extension_for_language(language)
+    stem = "generated-code"
+    lowered = message.lower()
+    if "游戏" in message or "game" in lowered:
+        stem = "platformer-game"
+    elif "爬虫" in message or "crawler" in lowered or "scraper" in lowered:
+        stem = "crawler"
+    elif "fastapi" in lowered:
+        stem = "fastapi-app"
+    return _safe_filename(f"{stem}-{task_id[-6:]}.{extension}", task_id)
+
+
+def _safe_filename(filename: str, task_id: str) -> str:
+    name = re.sub(r"[^A-Za-z0-9_.-]+", "-", filename).strip(".-")
+    if not name:
+        name = f"generated-code-{task_id[-6:]}.txt"
+    return name[:96]
+
+
+def _extension_for_language(language: str) -> str:
+    mapping = {
+        "python": "py",
+        "py": "py",
+        "javascript": "js",
+        "js": "js",
+        "typescript": "ts",
+        "ts": "ts",
+        "tsx": "tsx",
+        "jsx": "jsx",
+        "html": "html",
+        "css": "css",
+        "json": "json",
+        "markdown": "md",
+        "md": "md",
+        "bash": "sh",
+        "sh": "sh",
+        "go": "go",
+        "rust": "rs",
+        "rs": "rs",
+        "java": "java",
+        "cpp": "cpp",
+        "c": "c",
+    }
+    return mapping.get(language.lower(), "txt")
+
+
+def _mime_type_for_language(language: str, filename: str) -> str:
+    extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else _extension_for_language(language)
+    mapping = {
+        "py": "text/x-python",
+        "js": "text/javascript",
+        "ts": "text/typescript",
+        "tsx": "text/typescript",
+        "jsx": "text/javascript",
+        "html": "text/html",
+        "css": "text/css",
+        "json": "application/json",
+        "md": "text/markdown",
+        "sh": "text/x-shellscript",
+        "txt": "text/plain",
+    }
+    return mapping.get(extension, "text/plain")
+
+
+def _looks_chinese(text: str) -> bool:
+    return any("\u4e00" <= char <= "\u9fff" for char in text)
 
 
 def _resolve_thinking_type(

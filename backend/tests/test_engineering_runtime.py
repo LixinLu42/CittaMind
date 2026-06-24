@@ -11,7 +11,7 @@ from backend.app.adapters.engineering_runtime.client import (
     _configure_live_request,
     _resolve_thinking_type,
 )
-from backend.app.adapters.engineering_runtime.token_plan_tools import _public_tool_payload
+from backend.app.adapters.engineering_runtime.token_plan_tools import _public_tool_payload, build_capability_tools
 from backend.app.config import PROJECT_DIR, Settings
 from backend.app.storage import ConversationStore
 
@@ -72,6 +72,29 @@ class ToolEngine(FakeEngine):
             "content": [{"type": "tool_result", "tool_use_id": "tool_1", "content": result.content, "is_error": False}],
         })
         self._last = "已生成图片：https://example.com/cat.png"
+        yield ("text", self._last)
+        self._session_store.append_message({
+            "role": "assistant",
+            "content": [{"type": "text", "text": self._last}],
+        })
+
+
+class TruncatedEngine(FakeEngine):
+    def submit(self, user_input):
+        self._session_store.append_message({"role": "user", "content": user_input})
+        self._last = "```python\nprint('half')"
+        yield ("text", self._last)
+        yield ("error", "Response truncated: hit max_tokens limit.")
+        self._session_store.append_message({
+            "role": "assistant",
+            "content": [{"type": "text", "text": self._last}],
+        })
+
+
+class CodeFileEngine(FakeEngine):
+    def submit(self, user_input):
+        self._session_store.append_message({"role": "user", "content": user_input})
+        self._last = "```python\nprint('hello')\n```"
         yield ("text", self._last)
         self._session_store.append_message({
             "role": "assistant",
@@ -186,6 +209,63 @@ def test_tool_artifacts_are_returned_and_persisted_on_final_message(tmp_path: Pa
     assert restored.messages[1].artifacts[0].url == "https://example.com/cat.png"
 
 
+def test_truncated_response_is_marked_and_explained(tmp_path: Path) -> None:
+    settings = Settings(
+        engine_api_key="test-key",
+        engine_base_url="https://example.invalid/v1",
+        engine_default_model="test-model",
+        live_engine_enabled=True,
+        local_runtime_path=PROJECT_DIR / "vendor",
+        data_dir=tmp_path,
+    )
+    conversations = ConversationStore(settings)
+    session = conversations.create()
+    client = EngineeringRuntimeClient(settings, conversations)
+    client._modules.engine.Engine = TruncatedEngine
+
+    result = client.run_conversation(
+        session_id=session.id,
+        project_id=None,
+        message="生成一段很长的代码",
+        attachments=[],
+        capability_id="coding_agent",
+        task_id="task-truncated",
+    )
+
+    assert result["truncated"] is True
+    assert "长度限制" in result["answer"]
+    assert result["artifacts"] == []
+
+
+def test_code_can_be_attached_as_a_file_artifact(tmp_path: Path) -> None:
+    settings = Settings(
+        engine_api_key="test-key",
+        engine_base_url="https://example.invalid/v1",
+        engine_default_model="test-model",
+        live_engine_enabled=True,
+        local_runtime_path=PROJECT_DIR / "vendor",
+        data_dir=tmp_path,
+    )
+    conversations = ConversationStore(settings)
+    session = conversations.create()
+    client = EngineeringRuntimeClient(settings, conversations)
+    client._modules.engine.Engine = CodeFileEngine
+
+    result = client.run_conversation(
+        session_id=session.id,
+        project_id=None,
+        message="把代码搞成文件 platformer_game.py",
+        attachments=[],
+        capability_id="coding_agent",
+        task_id="task-file",
+    )
+
+    assert result["truncated"] is False
+    assert result["artifacts"][0].name == "platformer_game.py"
+    assert result["artifacts"][0].url == "/api/generated/files/platformer_game.py"
+    assert (tmp_path / "generated" / "files" / "platformer_game.py").read_text(encoding="utf-8") == "print('hello')\n"
+
+
 def test_public_tool_payload_hides_provider_metadata() -> None:
     payload = _public_tool_payload({
         "capability": "music",
@@ -259,3 +339,20 @@ def test_thinking_mode_selection() -> None:
     assert _resolve_thinking_type("auto", "coding_agent", "修复这个 bug", []) == "adaptive"
     assert _resolve_thinking_type("auto", "chat", "你好", []) == "disabled"
     assert _resolve_thinking_type("auto", "chat", "请分析这个系统架构并给出优化方案", []) == "adaptive"
+
+
+def test_capability_tool_routing() -> None:
+    class Tool:
+        pass
+
+    class ToolResult:
+        def __init__(self, content="", is_error=False) -> None:
+            self.content = content
+            self.is_error = is_error
+
+    tool_module = SimpleNamespace(Tool=Tool, ToolResult=ToolResult)
+
+    assert [tool.name for tool in build_capability_tools(Settings(), tool_module, capability_id="chat")] == []
+    assert [tool.name for tool in build_capability_tools(Settings(), tool_module, capability_id="coding_agent")] == []
+    assert [tool.name for tool in build_capability_tools(Settings(), tool_module, capability_id="image_generation")] == ["generate_image"]
+    assert [tool.name for tool in build_capability_tools(Settings(), tool_module, capability_id="web_research")] == ["web_search"]

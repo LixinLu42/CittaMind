@@ -13,7 +13,7 @@ router = APIRouter(prefix="/api/generated", tags=["generated"])
 
 @router.get("/{kind}/{filename}")
 async def download_generated(kind: str, filename: str) -> FileResponse:
-    if kind not in {"speech", "music", "images", "video"}:
+    if kind not in {"speech", "music", "images", "video", "files"}:
         raise HTTPException(status_code=404, detail="Generated asset not found.")
     if Path(filename).name != filename:
         raise HTTPException(status_code=404, detail="Generated asset not found.")

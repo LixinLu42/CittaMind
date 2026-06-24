@@ -88,6 +88,7 @@ class AgentRuntime:
             artifacts=list(engine_result.get("artifacts", [])),
             engine_mode=str(engine_result["mode"]),
             runtime_mode="production",
+            truncated=bool(engine_result.get("truncated", False)),
         )
 
     async def _run_conversation_threaded(

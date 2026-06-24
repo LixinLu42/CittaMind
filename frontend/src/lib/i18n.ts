@@ -45,7 +45,7 @@ export const dictionaries = {
       }
     },
     capabilities: {
-      title: "选择能力",
+      title: "选择模式",
       names: {
         chat: "智能对话",
         vision: "视觉理解",
@@ -58,15 +58,15 @@ export const dictionaries = {
         web_research: "网页研究"
       },
       descriptions: {
-        chat: "任务分解、知识问答与工作流编排。",
-        vision: "图像理解、页面识别与多模态分析。",
-        image_generation: "产品图、概念图与运营素材生成。",
-        video_generation: "营销短片与流程演示生成。",
-        speech: "播报、助手语音与内容分发。",
-        music: "品牌音频与多媒体音乐生成。",
-        coding_agent: "代码理解、实现规划与项目维护。",
-        project_automation: "项目执行、任务追踪与流程自动化。",
-        web_research: "信息检索、资料收集与竞品研究。"
+        chat: "纯文本对话，不调用生成、搜索或媒体工具。",
+        vision: "只启用图像理解工具，用于识图、OCR 与视觉问答。",
+        image_generation: "只启用图像生成工具，结果会作为图片附件展示。",
+        video_generation: "只启用视频生成/查询工具，适合创建或查询视频任务。",
+        speech: "只启用语音合成工具，生成可播放音频。",
+        music: "只启用音乐生成工具，生成可播放音乐。",
+        coding_agent: "代码解释、编写与调试；长代码可附加为文件。",
+        project_automation: "项目规划和执行建议，偏文本流程管理。",
+        web_research: "只启用网页搜索工具，用于当前信息和资料整理。"
       }
     }
   },
@@ -114,7 +114,7 @@ export const dictionaries = {
       }
     },
     capabilities: {
-      title: "Choose a capability",
+      title: "Choose mode",
       names: {
         chat: "Chat",
         vision: "Vision",
@@ -127,15 +127,15 @@ export const dictionaries = {
         web_research: "Web Research"
       },
       descriptions: {
-        chat: "Task planning, knowledge work, and workflow orchestration.",
-        vision: "Image understanding, screen analysis, and multimodal reasoning.",
-        image_generation: "Product visuals, concepts, and operations assets.",
-        video_generation: "Marketing clips and workflow demos.",
-        speech: "Narration, assistant voice, and content distribution.",
-        music: "Brand audio and multimedia music generation.",
-        coding_agent: "Code understanding, implementation planning, and maintenance.",
-        project_automation: "Project execution, task tracking, and automation.",
-        web_research: "Research, source gathering, and competitive analysis."
+        chat: "Text-only conversation without generation, search, or media tools.",
+        vision: "Only image understanding tools for OCR and visual Q&A.",
+        image_generation: "Only image generation tools; results render as image attachments.",
+        video_generation: "Only video creation/status tools for video tasks.",
+        speech: "Only speech synthesis tools; results render as audio.",
+        music: "Only music generation tools; results render as playable music.",
+        coding_agent: "Code explanation, writing, and debugging; long code can attach as files.",
+        project_automation: "Text-first project planning and execution guidance.",
+        web_research: "Only web search tools for current, source-backed research."
       }
     }
   }

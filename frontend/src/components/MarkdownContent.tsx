@@ -1,4 +1,7 @@
-import { Fragment, type ReactNode } from "react";
+"use client";
+
+import { Fragment, useState, type ReactNode } from "react";
+import { Check, Clipboard } from "lucide-react";
 
 const inlinePattern = /(!?\[[^\]]+\]\([^)]+\)|`[^`]+`|\*\*[^*]+\*\*)/g;
 
@@ -61,20 +64,38 @@ function renderTextBlock(block: string, key: number) {
 
 export function MarkdownContent({ content }: { content: string }) {
   const parts: ReactNode[] = [];
-  const pattern = /```([\w-]*)\n([\s\S]*?)```/g;
+  const pattern = /```([\w.+-]*)\n([\s\S]*?)(?:```|$)/g;
   let cursor = 0;
   let match: RegExpExecArray | null;
 
   while ((match = pattern.exec(content)) !== null) {
     if (match.index > cursor) parts.push(renderTextBlock(content.slice(cursor, match.index), parts.length));
-    parts.push(
-      <div className="code-block" key={`code-${parts.length}`}>
-        {match[1] ? <span className="code-language">{match[1]}</span> : null}
-        <pre><code>{match[2].replace(/\n$/, "")}</code></pre>
-      </div>
-    );
+    parts.push(<CodeBlock code={match[2].replace(/\n$/, "")} language={match[1]} key={`code-${parts.length}`} />);
     cursor = pattern.lastIndex;
   }
   if (cursor < content.length) parts.push(renderTextBlock(content.slice(cursor), parts.length));
   return <div className="markdown-content">{parts}</div>;
+}
+
+function CodeBlock({ code, language }: { code: string; language: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const copyCode = async () => {
+    await navigator.clipboard.writeText(code);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1200);
+  };
+
+  return (
+    <div className="code-block">
+      <div className="code-block-header">
+        {language ? <span className="code-language">{language}</span> : <span />}
+        <button className="code-copy-button" type="button" onClick={() => void copyCode()} title={copied ? "Copied" : "Copy code"}>
+          {copied ? <Check size={14} /> : <Clipboard size={14} />}
+          <span>{copied ? "Copied" : "Copy"}</span>
+        </button>
+      </div>
+      <pre><code>{code}</code></pre>
+    </div>
+  );
 }

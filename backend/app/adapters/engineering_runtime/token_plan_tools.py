@@ -8,9 +8,14 @@ from typing import Any
 
 from backend.app.adapters.capability_engine.client import CapabilityEngineClient
 from backend.app.config import Settings
+from backend.app.schemas import CapabilityId
 
 
-def build_capability_tools(settings: Settings, tool_module: Any) -> list[Any]:
+def build_capability_tools(
+    settings: Settings,
+    tool_module: Any,
+    capability_id: CapabilityId | None = None,
+) -> list[Any]:
     Tool = tool_module.Tool
     ToolResult = tool_module.ToolResult
 
@@ -260,15 +265,33 @@ def build_capability_tools(settings: Settings, tool_module: Any) -> list[Any]:
         def get_activity_description(self, prompt: str, lyrics: str | None = None, is_instrumental: bool | None = None) -> str:
             return f"Generating music: {prompt[:80]}"
 
-    return [
-        WebSearchTool(),
-        UnderstandImageTool(),
-        GenerateImageTool(),
-        CreateVideoTool(),
-        QueryVideoTool(),
-        SynthesizeSpeechTool(),
-        GenerateMusicTool(),
-    ]
+    tools_by_name = {
+        "web_search": WebSearchTool(),
+        "understand_image": UnderstandImageTool(),
+        "generate_image": GenerateImageTool(),
+        "create_video": CreateVideoTool(),
+        "query_video": QueryVideoTool(),
+        "synthesize_speech": SynthesizeSpeechTool(),
+        "generate_music": GenerateMusicTool(),
+    }
+    selected = _tool_names_for_capability(capability_id)
+    return [tools_by_name[name] for name in selected]
+
+
+def _tool_names_for_capability(capability_id: CapabilityId | None) -> tuple[str, ...]:
+    if capability_id == "vision":
+        return ("understand_image",)
+    if capability_id == "image_generation":
+        return ("generate_image",)
+    if capability_id == "video_generation":
+        return ("create_video", "query_video")
+    if capability_id == "speech":
+        return ("synthesize_speech",)
+    if capability_id == "music":
+        return ("generate_music",)
+    if capability_id == "web_research":
+        return ("web_search",)
+    return ()
 
 
 def _run_async(coro: Any) -> Any:
