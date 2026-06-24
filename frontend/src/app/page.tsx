@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { CheckCircle2, Gauge, Globe2, Layers3, LoaderCircle, LogOut, PanelLeft, PanelRight, UserRound, WifiOff } from "lucide-react";
+import { CheckCircle2, Gauge, Globe2, Layers3, LoaderCircle, PanelLeft, PanelRight, WifiOff } from "lucide-react";
 import { ChatPanel } from "../components/ChatPanel";
 import { ConversationSidebar } from "../components/ConversationSidebar";
 import { InspectorPanel } from "../components/InspectorPanel";
@@ -316,17 +316,6 @@ export default function Home() {
               </span>
             ) : null}
           </div>
-          <div className="header-control-group account-group">
-            <span className="account-chip" title="meta123"><span className="account-avatar"><UserRound size={14} /></span><strong>meta123</strong></span>
-            <button className="icon-button logout-button" type="button" onClick={() => void handleLogout()} title={t.auth.logout} aria-label={t.auth.logout}><LogOut size={15} /></button>
-          </div>
-          <div className="header-control-group language-group">
-            <div className="language-control" aria-label={t.languageLabel}>
-              <Globe2 size={14} />
-              <button className={locale === "zh" ? "active" : ""} onClick={() => changeLocale("zh")}>中文</button>
-              <button className={locale === "en" ? "active" : ""} onClick={() => changeLocale("en")}>EN</button>
-            </div>
-          </div>
           <button className="mobile-panel-button" onClick={() => setInspectorOpen(true)} aria-label={locale === "zh" ? "打开执行面板" : "Open inspector"}><PanelRight size={18} /></button>
         </div>
       </header>
@@ -341,6 +330,8 @@ export default function Home() {
           onNew={() => void createConversation()}
           onSelect={(id) => void selectConversation(id)}
           onDelete={(id) => void deleteConversation(id)}
+          onLocaleChange={changeLocale}
+          onLogout={() => void handleLogout()}
         />
 
         <ChatPanel

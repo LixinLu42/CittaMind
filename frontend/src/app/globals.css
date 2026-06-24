@@ -46,7 +46,7 @@ a { color: inherit; }
   position: relative;
   z-index: 50;
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr) 520px;
+  grid-template-columns: 248px minmax(0, 1fr) 310px;
   align-items: center;
   height: 64px;
   border-bottom: 1px solid var(--line);
@@ -73,21 +73,19 @@ a { color: inherit; }
 .usage-status small { color: #8a918d; font-size: 0.64rem; font-weight: 720; white-space: nowrap; }
 .usage-status.depleted { color: var(--rose); }
 .usage-status.depleted svg, .usage-status.depleted strong { color: var(--rose); }
-.account-group { gap: 3px; }
 .account-chip { display: inline-flex; min-width: 0; height: 32px; align-items: center; gap: 7px; padding: 0 8px 0 4px; color: var(--text); }
 .account-avatar { display: grid; width: 26px; height: 26px; place-items: center; border-radius: var(--radius-pill); background: var(--text); color: #fff; }
 .account-chip strong { overflow: hidden; max-width: 86px; font-size: 0.72rem; text-overflow: ellipsis; white-space: nowrap; }
 .logout-button { width: 32px; height: 32px; border-color: transparent; background: transparent; color: var(--muted); }
 .logout-button:hover { border-color: transparent; background: #eef1ed; color: var(--rose); }
 .language-control { display: inline-flex; align-items: center; gap: 2px; padding: 3px 4px 3px 8px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); color: var(--muted); }
-.language-group .language-control { height: 32px; border: 0; padding: 0 2px 0 7px; background: transparent; }
 .language-control button { min-width: 39px; height: 27px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted); font-size: 0.73rem; font-weight: 800; }
 .language-control button.active { background: var(--text); color: #fff; }
 .mobile-panel-button { display: none; width: 34px; height: 34px; place-items: center; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); color: var(--text); }
 
 .workspace-layout { display: grid; grid-template-columns: 248px minmax(0, 1fr) 320px; height: calc(100vh - 64px); min-height: 0; }
 .conversation-sidebar, .inspector-panel { min-height: 0; background: var(--surface); }
-.conversation-sidebar { padding: 14px 12px; border-right: 1px solid var(--line); overflow: hidden; }
+.conversation-sidebar { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; padding: 14px 12px; border-right: 1px solid var(--line); overflow: hidden; }
 .sidebar-mobile-header { display: none; }
 .new-chat-button { display: flex; width: 100%; height: 40px; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: var(--radius-pill); background: var(--text); color: white; font-size: 0.82rem; font-weight: 750; }
 .new-chat-button:hover { background: #303833; }
@@ -98,7 +96,7 @@ a { color: inherit; }
 .project-card small { color: var(--muted); font-size: 0.65rem; }
 .project-card strong { font-size: 0.78rem; }
 .sidebar-section-title { padding: 20px 8px 8px; color: var(--muted); font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.07em; }
-.conversation-items { height: calc(100% - 155px); overflow-y: auto; }
+.conversation-items { min-height: 0; overflow-y: auto; }
 .conversation-item { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr) 24px; align-items: center; gap: 7px; width: 100%; min-height: 52px; margin-bottom: 3px; border: 0; border-radius: var(--radius-md); padding: 7px 5px 7px 9px; background: transparent; color: var(--muted); text-align: left; }
 .conversation-item:hover { background: var(--surface-soft); color: var(--text); }
 .conversation-item.active { background: var(--accent-soft); color: var(--accent); }
@@ -110,6 +108,14 @@ a { color: inherit; }
 .conversation-item:hover .conversation-delete, .conversation-delete:focus { opacity: 1; }
 .conversation-delete:hover { background: #fff; color: var(--rose); }
 .sidebar-empty, .panel-empty { padding: 28px 12px; color: var(--muted); text-align: center; font-size: 0.76rem; line-height: 1.55; }
+.sidebar-footer { display: grid; gap: 8px; margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.sidebar-account-row { display: grid; grid-template-columns: minmax(0, 1fr) 34px; align-items: center; gap: 6px; }
+.sidebar-account-row .account-chip { height: 36px; border-radius: var(--radius-pill); padding: 0 8px 0 5px; background: var(--surface-soft); }
+.sidebar-account-row .account-chip strong { max-width: 146px; }
+.sidebar-account-row .logout-button { width: 34px; height: 34px; border: 0; background: transparent; }
+.sidebar-language-control { display: grid; grid-template-columns: 24px repeat(2, minmax(0, 1fr)); height: 36px; align-items: center; gap: 3px; border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 3px 4px 3px 8px; background: var(--surface); color: var(--muted); }
+.sidebar-language-control button { height: 28px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted); font-size: 0.72rem; font-weight: 800; }
+.sidebar-language-control button.active { background: var(--text); color: #fff; }
 
 .chat-workspace { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min-height: 0; background: var(--bg); }
 .conversation { min-height: 0; overflow-y: auto; scroll-behavior: smooth; }
@@ -272,7 +278,7 @@ a { color: inherit; }
   .app-header { grid-template-columns: minmax(0, 1fr) auto; height: 58px; }
   .workspace-layout { height: calc(100vh - 58px); }
   .header-conversation { padding: 0 8px; }
-  .header-conversation small, .connection-status, .account-chip strong { display: none; }
+  .header-conversation small, .connection-status { display: none; }
   .header-conversation strong { max-width: 48vw; font-size: 0.78rem; }
   .header-controls { gap: 5px; padding: 0 8px 0 0; }
   .header-control-group { height: 36px; padding: 2px; }
@@ -280,11 +286,7 @@ a { color: inherit; }
   .usage-status { height: 28px; gap: 4px; border-left: 0; padding: 0 7px; }
   .usage-status span, .usage-status small { display: none; }
   .usage-status strong { font-size: 0.66rem; }
-  .account-chip { width: 30px; padding: 0 2px; }
-  .account-avatar { width: 26px; height: 26px; }
-  .logout-button { width: 30px; height: 30px; }
   .language-control { padding-left: 6px; }
-  .language-group .language-control { padding-left: 4px; }
   .language-control svg { display: none; }
   .language-control button { min-width: 34px; }
   .conversation-sidebar, .inspector-panel { top: 58px; }

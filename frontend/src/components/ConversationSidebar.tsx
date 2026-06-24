@@ -1,4 +1,4 @@
-import { FolderKanban, MessageSquare, Plus, Trash2, X } from "lucide-react";
+import { FolderKanban, Globe2, LogOut, MessageSquare, Plus, Trash2, UserRound, X } from "lucide-react";
 import type { ConversationSummary } from "../lib/api";
 import type { Locale } from "../lib/i18n";
 
@@ -10,7 +10,9 @@ export function ConversationSidebar({
   onClose,
   onNew,
   onSelect,
-  onDelete
+  onDelete,
+  onLocaleChange,
+  onLogout
 }: {
   locale: Locale;
   conversations: ConversationSummary[];
@@ -20,6 +22,8 @@ export function ConversationSidebar({
   onNew: () => void;
   onSelect: (id: string) => void;
   onDelete: (id: string) => void;
+  onLocaleChange: (locale: Locale) => void;
+  onLogout: () => void;
 }) {
   const zh = locale === "zh";
   return (
@@ -66,6 +70,20 @@ export function ConversationSidebar({
             ><Trash2 size={14} /></span>
           </button>
         )) : <div className="sidebar-empty">{zh ? "暂无对话" : "No conversations"}</div>}
+      </div>
+      <div className="sidebar-footer">
+        <div className="sidebar-account-row">
+          <span className="account-chip" title="meta123">
+            <span className="account-avatar"><UserRound size={14} /></span>
+            <strong>meta123</strong>
+          </span>
+          <button className="icon-button logout-button" type="button" onClick={onLogout} title={zh ? "退出登录" : "Sign out"} aria-label={zh ? "退出登录" : "Sign out"}><LogOut size={15} /></button>
+        </div>
+        <div className="sidebar-language-control" aria-label={zh ? "语言" : "Language"}>
+          <Globe2 size={14} />
+          <button className={locale === "zh" ? "active" : ""} onClick={() => onLocaleChange("zh")} type="button">中文</button>
+          <button className={locale === "en" ? "active" : ""} onClick={() => onLocaleChange("en")} type="button">EN</button>
+        </div>
       </div>
     </aside>
   );
