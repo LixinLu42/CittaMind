@@ -279,6 +279,16 @@ def build_capability_tools(
 
 
 def _tool_names_for_capability(capability_id: CapabilityId | None) -> tuple[str, ...]:
+    if capability_id == "chat" or capability_id is None:
+        return (
+            "web_search",
+            "understand_image",
+            "generate_image",
+            "create_video",
+            "query_video",
+            "synthesize_speech",
+            "generate_music",
+        )
     if capability_id == "vision":
         return ("understand_image",)
     if capability_id == "image_generation":

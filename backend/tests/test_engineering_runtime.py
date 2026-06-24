@@ -264,6 +264,9 @@ def test_code_can_be_attached_as_a_file_artifact(tmp_path: Path) -> None:
     assert result["artifacts"][0].name == "platformer_game.py"
     assert result["artifacts"][0].url == "/api/generated/files/platformer_game.py"
     assert (tmp_path / "generated" / "files" / "platformer_game.py").read_text(encoding="utf-8") == "print('hello')\n"
+    restored = conversations.get(session.id)
+    assert restored is not None
+    assert restored.messages[1].artifacts[0].name == "platformer_game.py"
 
 
 def test_public_tool_payload_hides_provider_metadata() -> None:
@@ -352,7 +355,15 @@ def test_capability_tool_routing() -> None:
 
     tool_module = SimpleNamespace(Tool=Tool, ToolResult=ToolResult)
 
-    assert [tool.name for tool in build_capability_tools(Settings(), tool_module, capability_id="chat")] == []
+    assert [tool.name for tool in build_capability_tools(Settings(), tool_module, capability_id="chat")] == [
+        "web_search",
+        "understand_image",
+        "generate_image",
+        "create_video",
+        "query_video",
+        "synthesize_speech",
+        "generate_music",
+    ]
     assert [tool.name for tool in build_capability_tools(Settings(), tool_module, capability_id="coding_agent")] == []
     assert [tool.name for tool in build_capability_tools(Settings(), tool_module, capability_id="image_generation")] == ["generate_image"]
     assert [tool.name for tool in build_capability_tools(Settings(), tool_module, capability_id="web_research")] == ["web_search"]

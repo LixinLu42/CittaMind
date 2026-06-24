@@ -64,7 +64,7 @@ export const dictionaries = {
         web_research: "网页研究"
       },
       descriptions: {
-        chat: "纯文本对话，不调用生成、搜索或媒体工具。",
+        chat: "通用对话，可按需求调用生成、搜索、识图和文件能力。",
         vision: "只启用图像理解工具，用于识图、OCR 与视觉问答。",
         image_generation: "只启用图像生成工具，结果会作为图片附件展示。",
         video_generation: "只启用视频生成/查询工具，适合创建或查询视频任务。",
@@ -139,7 +139,7 @@ export const dictionaries = {
         web_research: "Web Research"
       },
       descriptions: {
-        chat: "Text-only conversation without generation, search, or media tools.",
+        chat: "General chat that can call generation, search, vision, and file capabilities when needed.",
         vision: "Only image understanding tools for OCR and visual Q&A.",
         image_generation: "Only image generation tools; results render as image attachments.",
         video_generation: "Only video creation/status tools for video tasks.",

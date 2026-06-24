@@ -323,6 +323,8 @@ def _reserved_output_tokens(settings: Settings, capability_id: str) -> int:
 
 def _reserved_media_points(settings: Settings, request: ChatRequest) -> int:
     capability_id = request.capability_id or "chat"
+    if capability_id == "chat":
+        return _inferred_chat_media_points(settings, request)
     if capability_id == "image_generation":
         return _points_from_yuan(settings, IMAGE_YUAN_PER_IMAGE * _requested_image_count(request.message))
     if capability_id == "music":
@@ -336,6 +338,24 @@ def _reserved_media_points(settings: Settings, request: ChatRequest) -> int:
     if capability_id == "web_research":
         return _points_from_yuan(settings, WEB_SEARCH_YUAN_PER_CALL)
     return 0
+
+
+def _inferred_chat_media_points(settings: Settings, request: ChatRequest) -> int:
+    message = request.message.lower()
+    total = 0
+    if _mentions_any(message, "图片", "图像", "照片", "画一", "画张", "海报", "image", "picture", "photo", "poster"):
+        total += _points_from_yuan(settings, IMAGE_YUAN_PER_IMAGE * _requested_image_count(request.message))
+    if _mentions_any(message, "音乐", "歌曲", "配乐", "摇滚", "music", "song", "soundtrack"):
+        total += _points_from_yuan(settings, MUSIC_YUAN_PER_SONG)
+    if _mentions_any(message, "视频", "video"):
+        total += _points_from_yuan(settings, VIDEO_YUAN_768P_6S)
+    if _mentions_any(message, "语音", "朗读", "配音", "voice", "speech", "read aloud"):
+        total += _speech_points(settings, request.message)
+    if request.attachments and any(item.mime_type.startswith("image/") for item in request.attachments):
+        total += _points_from_yuan(settings, VISION_YUAN_PER_CALL)
+    if _mentions_any(message, "搜索", "联网", "最新", "今天", "新闻", "search", "latest", "current", "today", "news"):
+        total += _points_from_yuan(settings, WEB_SEARCH_YUAN_PER_CALL)
+    return total
 
 
 def _actual_media_points(
@@ -406,6 +426,10 @@ def _requested_image_count(message: str) -> int:
         if f"{char}张" in lowered or f"{char}幅" in lowered:
             return count
     return 1
+
+
+def _mentions_any(message: str, *keywords: str) -> bool:
+    return any(keyword in message for keyword in keywords)
 
 
 def _first_trace_input(traces: list[ToolTrace], tool_name: str) -> str:

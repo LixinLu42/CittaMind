@@ -220,6 +220,31 @@ class ConversationStore:
         _restore_file(store._jsonl_path, checkpoint.jsonl)
         _restore_file(store._meta_path, checkpoint.meta)
 
+    def update_last_agent_metadata(
+        self,
+        session_id: str,
+        project_id: str | None,
+        metadata: dict[str, Any],
+    ) -> None:
+        with self.session_lock(session_id):
+            store = self.open_engine_store(session_id, project_id)
+            if not store._jsonl_path.exists():
+                return
+            lines = store._jsonl_path.read_text(encoding="utf-8").splitlines()
+            for index in range(len(lines) - 1, -1, -1):
+                try:
+                    message = json.loads(lines[index])
+                except json.JSONDecodeError:
+                    continue
+                if message.get("role") != "assistant":
+                    continue
+                if _assistant_message_requests_tool(message.get("content", "")):
+                    continue
+                message["content"] = _add_metadata_block(message.get("content", ""), metadata)
+                lines[index] = json.dumps(message, ensure_ascii=False)
+                store._jsonl_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+                return
+
     def open_engine_store(
         self,
         session_id: str,
@@ -390,7 +415,10 @@ def _add_metadata_block(content: Any, metadata: dict[str, Any]) -> list[dict[str
     if isinstance(content, str):
         blocks = [{"type": "text", "text": content}]
     elif isinstance(content, list):
-        blocks = list(content)
+        blocks = [
+            block for block in content
+            if not (isinstance(block, dict) and block.get("type") == _WEB_META_BLOCK)
+        ]
     else:
         blocks = [{"type": "text", "text": str(content)}]
     blocks.append({"type": _WEB_META_BLOCK, **metadata})

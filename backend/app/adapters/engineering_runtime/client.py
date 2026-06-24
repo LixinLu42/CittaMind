@@ -165,6 +165,7 @@ class EngineeringRuntimeClient:
                 if file_artifacts:
                     artifacts.extend(file_artifacts)
                     assistant_metadata["artifacts"] = [item.model_dump(mode="json") for item in artifacts]
+                    self.conversations.update_last_agent_metadata(session_id, project_id, assistant_metadata)
                 if not answer:
                     raise RuntimeError("The intelligence service did not return a response.") from (
                         RuntimeError(engine_error) if engine_error else None
@@ -212,7 +213,7 @@ Use the complete conversation context to maintain continuity across turns. Reply
 def _capability_policy(capability_id: CapabilityId | None) -> str:
     if capability_id == "chat" or capability_id is None:
         return """# Current Mode
-The user selected intelligent chat. Answer with text only. Do not create images, video, speech, music, web searches, or file artifacts through tools in this mode. If the user asks for one of those actions, explain briefly that they should select the matching capability mode first."""
+The user selected intelligent chat. Handle the request directly and use the appropriate available tool when the user asks for images, video, speech, music, web research, image understanding, or downloadable code/file artifacts. Do not tell the user to switch modes when the requested capability is available. Do not include raw artifact URLs or provider links."""
     if capability_id == "coding_agent":
         return """# Current Mode
 The user selected coding support. Focus on code explanation, implementation, debugging, and complete runnable examples. Prefer concise structure around code. When the user asks to make code into a file, provide a complete fenced code block so CittaMind can attach it as a downloadable file artifact. Do not call media generation tools."""
