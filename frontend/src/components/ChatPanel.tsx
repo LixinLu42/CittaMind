@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent,
 import {
   Bot,
   Check,
+  ChevronDown,
   Clipboard,
   Code2,
   File as FileIcon,
@@ -159,6 +160,7 @@ export function ChatPanel({
   const [messages, setMessages] = useState<ConversationMessage[]>(conversation?.messages ?? []);
   const [selectedCapabilityId, setSelectedCapabilityId] = useState("chat");
   const [thinkingMode, setThinkingMode] = useState<ThinkingMode>("auto");
+  const [thinkingMenuOpen, setThinkingMenuOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [pendingAttachments, setPendingAttachments] = useState<PendingAttachment[]>([]);
@@ -166,6 +168,7 @@ export function ChatPanel({
   const abortRef = useRef<AbortController | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const conversationRef = useRef<HTMLDivElement | null>(null);
+  const thinkingMenuRef = useRef<HTMLDivElement | null>(null);
   const zh = locale === "zh";
 
   useEffect(() => setMessages(conversation?.messages ?? []), [conversation?.id, conversation?.updated_at]);
@@ -177,9 +180,18 @@ export function ChatPanel({
     const node = conversationRef.current;
     if (node) node.scrollTo({ top: node.scrollHeight, behavior: "smooth" });
   }, [messages, loading]);
+  useEffect(() => {
+    if (!thinkingMenuOpen) return;
+    const closeOnOutsidePress = (event: PointerEvent) => {
+      if (!thinkingMenuRef.current?.contains(event.target as Node)) setThinkingMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutsidePress);
+    return () => document.removeEventListener("pointerdown", closeOnOutsidePress);
+  }, [thinkingMenuOpen]);
 
   const changeThinkingMode = (mode: ThinkingMode) => {
     setThinkingMode(mode);
+    setThinkingMenuOpen(false);
     window.localStorage.setItem("cittamind:thinking-mode", mode);
   };
 
@@ -223,6 +235,7 @@ export function ChatPanel({
 
     setLoading(true);
     setToolsOpen(false);
+    setThinkingMenuOpen(false);
     onTraces([]);
     onStage("planning");
     const controller = new AbortController();
@@ -411,20 +424,38 @@ export function ChatPanel({
               <div className="composer-tools">
                 <input ref={fileInputRef} type="file" multiple hidden onChange={handleFiles} />
                 <button className="icon-button" type="button" onClick={() => fileInputRef.current?.click()} title={zh ? "上传文件" : "Attach files"}><Paperclip size={18} /></button>
-                <button className="capability-chip" type="button" onClick={() => setToolsOpen(!toolsOpen)} aria-expanded={toolsOpen}><SelectedIcon size={15} /><span>{copy.capabilities.names[selectedKey]}</span></button>
-                <div className="thinking-control" aria-label={zh ? "思考模式" : "Thinking mode"}>
-                  {(["fast", "auto", "deep"] as const).map((mode) => (
-                    <button
-                      className={thinkingMode === mode ? "active" : ""}
-                      disabled={loading}
-                      key={mode}
-                      onClick={() => changeThinkingMode(mode)}
-                      type="button"
-                      title={copy.chat.thinkingModes[mode]}
-                    >
-                      {copy.chat.thinkingModes[mode]}
-                    </button>
-                  ))}
+                <button className="capability-chip" type="button" onClick={() => { setThinkingMenuOpen(false); setToolsOpen(!toolsOpen); }} aria-expanded={toolsOpen}><SelectedIcon size={15} /><span>{copy.capabilities.names[selectedKey]}</span></button>
+                <div className="thinking-select" ref={thinkingMenuRef}>
+                  <button
+                    aria-expanded={thinkingMenuOpen}
+                    aria-haspopup="menu"
+                    className="thinking-trigger"
+                    disabled={loading}
+                    onClick={() => { setToolsOpen(false); setThinkingMenuOpen((open) => !open); }}
+                    title={zh ? "思考模式" : "Thinking mode"}
+                    type="button"
+                  >
+                    <Sparkles size={14} />
+                    <span>{copy.chat.thinkingModes[thinkingMode]}</span>
+                    <ChevronDown size={14} />
+                  </button>
+                  {thinkingMenuOpen ? (
+                    <div className="thinking-menu" role="menu" aria-label={zh ? "思考模式" : "Thinking mode"}>
+                      {(["fast", "auto", "deep"] as const).map((mode) => (
+                        <button
+                          aria-checked={thinkingMode === mode}
+                          className={thinkingMode === mode ? "selected" : ""}
+                          key={mode}
+                          onClick={() => changeThinkingMode(mode)}
+                          role="menuitemradio"
+                          type="button"
+                        >
+                          <span>{copy.chat.thinkingModes[mode]}</span>
+                          {thinkingMode === mode ? <Check size={14} /> : null}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
               </div>
               <div className="composer-submit">

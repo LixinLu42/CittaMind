@@ -157,10 +157,15 @@ a { color: inherit; }
 .capability-chip { display: inline-flex; height: 34px; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 0 12px; background: var(--surface); color: var(--muted); font-size: 0.7rem; font-weight: 700; }
 .capability-chip svg { color: var(--accent); }
 .capability-chip:hover { background: var(--surface-soft); color: var(--text); }
-.thinking-control { display: inline-flex; height: 34px; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface-soft); }
-.thinking-control button { min-width: 42px; height: 26px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted); font-size: 0.68rem; font-weight: 800; }
-.thinking-control button.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(31, 39, 35, 0.08); }
-.thinking-control button:disabled { cursor: not-allowed; opacity: 0.62; }
+.thinking-select { position: relative; display: inline-flex; }
+.thinking-trigger { display: inline-flex; height: 34px; min-width: 82px; align-items: center; justify-content: center; gap: 5px; border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 0 10px; background: var(--surface); color: var(--muted); font-size: 0.7rem; font-weight: 760; }
+.thinking-trigger svg:first-child { color: var(--accent); }
+.thinking-trigger:hover, .thinking-trigger[aria-expanded="true"] { background: var(--surface-soft); color: var(--text); }
+.thinking-trigger:disabled { cursor: not-allowed; opacity: 0.62; }
+.thinking-menu { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 20; display: grid; width: 138px; gap: 2px; border: 1px solid var(--line); border-radius: var(--radius-md); padding: 5px; background: var(--surface); box-shadow: var(--shadow); }
+.thinking-menu button { display: flex; height: 34px; align-items: center; justify-content: space-between; gap: 10px; border: 0; border-radius: 10px; padding: 0 10px; background: transparent; color: var(--text); font-size: 0.74rem; font-weight: 740; text-align: left; }
+.thinking-menu button:hover, .thinking-menu button.selected { background: var(--surface-soft); }
+.thinking-menu button svg { color: var(--accent); }
 .pending-attachments { display: flex; gap: 7px; margin-bottom: 7px; overflow-x: auto; }
 .pending-attachments > div { display: grid; grid-template-columns: 28px minmax(0, 1fr) 20px; min-width: 150px; max-width: 230px; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: var(--radius-md); padding: 5px; background: var(--surface); font-size: 0.68rem; }
 .pending-attachments img { width: 28px; height: 28px; border-radius: 10px; object-fit: cover; }
@@ -251,7 +256,8 @@ a { color: inherit; }
   .composer-tools { min-width: 0; flex-wrap: wrap; }
   .composer-submit > span { display: none; }
   .capability-chip span { max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .thinking-control button { min-width: 34px; padding: 0 7px; }
+  .thinking-trigger { min-width: 76px; padding: 0 9px; }
+  .thinking-menu { left: auto; right: 0; width: 128px; }
   .tool-options { grid-template-columns: 1fr; }
   .tool-popover { max-height: calc(100vh - 210px); }
 }
