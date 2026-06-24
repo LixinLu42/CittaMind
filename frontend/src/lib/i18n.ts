@@ -27,7 +27,12 @@ export const dictionaries = {
       placeholder: "给 CittaMind 发送消息",
       send: "发送",
       inputLabel: "输入消息",
-      backendDown: "服务暂时不可用，请稍后重试。"
+      backendDown: "服务暂时不可用，请稍后重试。",
+      thinkingModes: {
+        fast: "快速",
+        auto: "自动",
+        deep: "深思"
+      }
     },
     capabilities: {
       title: "选择能力",
@@ -81,7 +86,12 @@ export const dictionaries = {
       placeholder: "Message CittaMind",
       send: "Send",
       inputLabel: "Message input",
-      backendDown: "The service is temporarily unavailable. Please try again."
+      backendDown: "The service is temporarily unavailable. Please try again.",
+      thinkingModes: {
+        fast: "Fast",
+        auto: "Auto",
+        deep: "Think"
+      }
     },
     capabilities: {
       title: "Choose a capability",

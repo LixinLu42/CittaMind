@@ -10,7 +10,7 @@ from backend.app.adapters.engineering_runtime.client import EngineeringRuntimeCl
 from backend.app.agent_runtime.session import resolve_session
 from backend.app.agent_runtime.tool_router import ToolRouter
 from backend.app.config import Settings
-from backend.app.schemas import Attachment, ChatRequest, ChatResponse, ToolTrace
+from backend.app.schemas import Attachment, ChatRequest, ChatResponse, ThinkingMode, ToolTrace
 from backend.app.storage import get_conversation_store, task_store
 
 
@@ -52,6 +52,7 @@ class AgentRuntime:
                 message=request.message,
                 attachments=request.attachments,
                 capability_id=request.capability_id,
+                thinking_mode=request.thinking_mode,
                 task_id=task_id,
                 progress=progress,
             )
@@ -97,6 +98,7 @@ class AgentRuntime:
         message: str,
         attachments: list[Attachment],
         capability_id: str | None,
+        thinking_mode: ThinkingMode,
         task_id: str,
         progress: ProgressCallback | None,
     ) -> dict[str, object]:
@@ -116,6 +118,7 @@ class AgentRuntime:
                         message=message,
                         attachments=attachments,
                         capability_id=capability_id,
+                        thinking_mode=thinking_mode,
                         task_id=task_id,
                         emit=emit,
                     )

@@ -18,6 +18,7 @@ CapabilityId = Literal[
     "project_automation",
     "web_research",
 ]
+ThinkingMode = Literal["fast", "auto", "deep"]
 
 
 class HealthResponse(BaseModel):
@@ -47,6 +48,7 @@ class ChatRequest(BaseModel):
     project_id: str | None = None
     attachments: list["Attachment"] = Field(default_factory=list)
     capability_id: CapabilityId | None = None
+    thinking_mode: ThinkingMode = "auto"
 
 
 class Attachment(BaseModel):

@@ -17,6 +17,8 @@ export type Capability = {
   mode: string;
 };
 
+export type ThinkingMode = "fast" | "auto" | "deep";
+
 export type ToolTrace = {
   id: string;
   tool: string;
@@ -129,7 +131,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 async function streamChat(
-  payload: { message: string; session_id: string; project_id?: string | null; attachments?: Attachment[]; capability_id?: string | null },
+  payload: {
+    message: string;
+    session_id: string;
+    project_id?: string | null;
+    attachments?: Attachment[];
+    capability_id?: string | null;
+    thinking_mode?: ThinkingMode;
+  },
   handlers: StreamHandlers,
   signal?: AbortSignal
 ): Promise<ChatResponse> {

@@ -6,7 +6,11 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from backend.app.adapters.capability_engine.client import CapabilityEngineClient
-from backend.app.adapters.engineering_runtime.client import EngineeringRuntimeClient, _configure_live_request
+from backend.app.adapters.engineering_runtime.client import (
+    EngineeringRuntimeClient,
+    _configure_live_request,
+    _resolve_thinking_type,
+)
 from backend.app.adapters.engineering_runtime.token_plan_tools import _public_tool_payload
 from backend.app.config import PROJECT_DIR, Settings
 from backend.app.storage import ConversationStore
@@ -235,7 +239,23 @@ def test_live_request_options_are_added_in_the_adapter() -> None:
     raw_client = SimpleNamespace(chat=SimpleNamespace(completions=completions))
     engine = SimpleNamespace(_client=SimpleNamespace(_client=raw_client))
 
-    _configure_live_request(engine)
+    _configure_live_request(engine, thinking_type="disabled")
     completions.create(model="test", extra_body={"existing": True})
 
-    assert calls == [{"model": "test", "extra_body": {"existing": True, "reasoning_split": True}}]
+    assert calls == [{
+        "model": "test",
+        "extra_body": {
+            "existing": True,
+            "reasoning_split": True,
+            "thinking": {"type": "disabled"},
+        },
+    }]
+
+
+def test_thinking_mode_selection() -> None:
+    assert _resolve_thinking_type("fast", "chat", "请总结这句话", []) == "disabled"
+    assert _resolve_thinking_type("deep", "chat", "请总结这句话", []) == "adaptive"
+    assert _resolve_thinking_type("auto", "music", "生成摇滚音乐", []) == "disabled"
+    assert _resolve_thinking_type("auto", "coding_agent", "修复这个 bug", []) == "adaptive"
+    assert _resolve_thinking_type("auto", "chat", "你好", []) == "disabled"
+    assert _resolve_thinking_type("auto", "chat", "请分析这个系统架构并给出优化方案", []) == "adaptive"

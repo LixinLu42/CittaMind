@@ -157,6 +157,10 @@ a { color: inherit; }
 .capability-chip { display: inline-flex; height: 34px; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 0 12px; background: var(--surface); color: var(--muted); font-size: 0.7rem; font-weight: 700; }
 .capability-chip svg { color: var(--accent); }
 .capability-chip:hover { background: var(--surface-soft); color: var(--text); }
+.thinking-control { display: inline-flex; height: 34px; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface-soft); }
+.thinking-control button { min-width: 42px; height: 26px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted); font-size: 0.68rem; font-weight: 800; }
+.thinking-control button.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(31, 39, 35, 0.08); }
+.thinking-control button:disabled { cursor: not-allowed; opacity: 0.62; }
 .pending-attachments { display: flex; gap: 7px; margin-bottom: 7px; overflow-x: auto; }
 .pending-attachments > div { display: grid; grid-template-columns: 28px minmax(0, 1fr) 20px; min-width: 150px; max-width: 230px; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: var(--radius-md); padding: 5px; background: var(--surface); font-size: 0.68rem; }
 .pending-attachments img { width: 28px; height: 28px; border-radius: 10px; object-fit: cover; }
@@ -243,8 +247,11 @@ a { color: inherit; }
   .message-list { gap: 21px; padding: 26px 14px 20px; }
   .message-body { max-width: 88%; }
   .composer-zone { padding: 7px 10px 12px; }
+  .composer-toolbar { align-items: flex-end; }
+  .composer-tools { min-width: 0; flex-wrap: wrap; }
   .composer-submit > span { display: none; }
   .capability-chip span { max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .thinking-control button { min-width: 34px; padding: 0 7px; }
   .tool-options { grid-template-columns: 1fr; }
   .tool-popover { max-height: calc(100vh - 210px); }
 }

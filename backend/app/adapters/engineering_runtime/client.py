@@ -10,7 +10,7 @@ from backend.app.adapters.engineering_runtime.cc_mini_bridge import load_cc_mini
 from backend.app.adapters.engineering_runtime.token_plan_tools import build_capability_tools
 from backend.app.config import PROJECT_DIR, Settings
 from backend.app.public_output import PublicStreamSanitizer, remove_artifact_links, sanitize_public_text
-from backend.app.schemas import Artifact, Attachment, CapabilityId, ConversationMessage, ToolTrace
+from backend.app.schemas import Artifact, Attachment, CapabilityId, ConversationMessage, ThinkingMode, ToolTrace
 from backend.app.storage import ConversationStore
 
 
@@ -31,6 +31,7 @@ class EngineeringRuntimeClient:
         message: str,
         attachments: list[Attachment],
         capability_id: CapabilityId | None = None,
+        thinking_mode: ThinkingMode = "auto",
         task_id: str,
         emit: RuntimeEventCallback | None = None,
     ) -> dict[str, Any]:
@@ -80,7 +81,8 @@ class EngineeringRuntimeClient:
                 base_url=self.settings.engine_base_url,
                 session_store=store,
             )
-            _configure_live_request(engine)
+            thinking_type = _resolve_thinking_type(thinking_mode, capability_id, message, attachments)
+            _configure_live_request(engine, thinking_type=thinking_type)
             engine.set_messages(history)
 
             try:
@@ -257,7 +259,36 @@ def _artifacts_from_tool_content(content: str) -> list[Artifact]:
     return output
 
 
-def _configure_live_request(engine: Any) -> None:
+def _resolve_thinking_type(
+    thinking_mode: ThinkingMode,
+    capability_id: CapabilityId | None,
+    message: str,
+    attachments: list[Attachment],
+) -> str:
+    if thinking_mode == "fast":
+        return "disabled"
+    if thinking_mode == "deep":
+        return "adaptive"
+
+    if capability_id in {"coding_agent", "project_automation", "web_research"}:
+        return "adaptive"
+    if capability_id in {"image_generation", "video_generation", "speech", "music"}:
+        return "disabled"
+    if capability_id == "vision" and attachments:
+        return "adaptive"
+
+    lowered = message.lower()
+    complex_keywords = (
+        "分析", "推理", "规划", "排查", "调试", "比较", "为什么", "架构", "方案", "设计",
+        "代码", "实现", "优化", "重构", "debug", "analyze", "reason", "compare",
+        "architecture", "plan", "design", "implement", "optimize", "refactor",
+    )
+    if len(message) > 300 or any(keyword in lowered for keyword in complex_keywords):
+        return "adaptive"
+    return "disabled"
+
+
+def _configure_live_request(engine: Any, *, thinking_type: str = "adaptive") -> None:
     """Add provider-compatible request options without editing vendored code."""
 
     llm_client = getattr(engine, "_client", None)
@@ -271,6 +302,7 @@ def _configure_live_request(engine: Any) -> None:
     def create_with_options(*args: Any, **kwargs: Any):
         extra_body = dict(kwargs.get("extra_body") or {})
         extra_body.setdefault("reasoning_split", True)
+        extra_body.setdefault("thinking", {"type": thinking_type})
         kwargs["extra_body"] = extra_body
         return create(*args, **kwargs)
 

@@ -30,6 +30,7 @@ import {
   type Capability,
   type Conversation,
   type ConversationMessage,
+  type ThinkingMode,
   type ToolTrace
 } from "../lib/api";
 import type { AppCopy, Locale } from "../lib/i18n";
@@ -157,6 +158,7 @@ export function ChatPanel({
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<ConversationMessage[]>(conversation?.messages ?? []);
   const [selectedCapabilityId, setSelectedCapabilityId] = useState("chat");
+  const [thinkingMode, setThinkingMode] = useState<ThinkingMode>("auto");
   const [toolsOpen, setToolsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [pendingAttachments, setPendingAttachments] = useState<PendingAttachment[]>([]);
@@ -168,9 +170,18 @@ export function ChatPanel({
 
   useEffect(() => setMessages(conversation?.messages ?? []), [conversation?.id, conversation?.updated_at]);
   useEffect(() => {
+    const saved = window.localStorage.getItem("cittamind:thinking-mode");
+    if (saved === "fast" || saved === "auto" || saved === "deep") setThinkingMode(saved);
+  }, []);
+  useEffect(() => {
     const node = conversationRef.current;
     if (node) node.scrollTo({ top: node.scrollHeight, behavior: "smooth" });
   }, [messages, loading]);
+
+  const changeThinkingMode = (mode: ThinkingMode) => {
+    setThinkingMode(mode);
+    window.localStorage.setItem("cittamind:thinking-mode", mode);
+  };
 
   const selectedCapability = useMemo(
     () => capabilities.find((capability) => capability.id === selectedCapabilityId),
@@ -248,7 +259,8 @@ export function ChatPanel({
           session_id: activeConversation.id,
           project_id: activeConversation.project_id,
           attachments,
-          capability_id: capabilityId
+          capability_id: capabilityId,
+          thinking_mode: thinkingMode
         },
         {
           onStatus: ({ stage }) => onStage(stage),
@@ -400,6 +412,20 @@ export function ChatPanel({
                 <input ref={fileInputRef} type="file" multiple hidden onChange={handleFiles} />
                 <button className="icon-button" type="button" onClick={() => fileInputRef.current?.click()} title={zh ? "上传文件" : "Attach files"}><Paperclip size={18} /></button>
                 <button className="capability-chip" type="button" onClick={() => setToolsOpen(!toolsOpen)} aria-expanded={toolsOpen}><SelectedIcon size={15} /><span>{copy.capabilities.names[selectedKey]}</span></button>
+                <div className="thinking-control" aria-label={zh ? "思考模式" : "Thinking mode"}>
+                  {(["fast", "auto", "deep"] as const).map((mode) => (
+                    <button
+                      className={thinkingMode === mode ? "active" : ""}
+                      disabled={loading}
+                      key={mode}
+                      onClick={() => changeThinkingMode(mode)}
+                      type="button"
+                      title={copy.chat.thinkingModes[mode]}
+                    >
+                      {copy.chat.thinkingModes[mode]}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="composer-submit">
                 <span>{zh ? "Enter 发送 · Shift+Enter 换行" : "Enter to send · Shift+Enter for new line"}</span>
