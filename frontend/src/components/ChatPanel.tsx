@@ -32,7 +32,8 @@ import {
   type Conversation,
   type ConversationMessage,
   type ThinkingMode,
-  type ToolTrace
+  type ToolTrace,
+  type UsageQuota
 } from "../lib/api";
 import type { AppCopy, Locale } from "../lib/i18n";
 
@@ -145,7 +146,8 @@ export function ChatPanel({
   onEnsureConversation,
   onConversationUpdated,
   onTraces,
-  onStage
+  onStage,
+  onUsageQuota
 }: {
   locale: Locale;
   copy: AppCopy;
@@ -155,6 +157,7 @@ export function ChatPanel({
   onConversationUpdated: (sessionId: string) => Promise<Conversation | null>;
   onTraces: (traces: ToolTrace[]) => void;
   onStage: (stage: string | null) => void;
+  onUsageQuota?: (quota: UsageQuota) => void;
 }) {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<ConversationMessage[]>(conversation?.messages ?? []);
@@ -286,6 +289,7 @@ export function ChatPanel({
             updateAgentDraft(agentEntry.id, response.answer);
             setMessages((current) => current.map((item) => item.id === agentEntry.id ? { ...item, artifacts: response.artifacts } : item));
             onTraces(response.tool_traces);
+            if (response.usage_quota) onUsageQuota?.(response.usage_quota);
           }
         },
         controller.signal
@@ -302,7 +306,9 @@ export function ChatPanel({
         }
 
         if (!hasRecoveredAssistant(synced)) {
-          const content = `${copy.chat.backendDown}\n\n${error instanceof Error ? error.message : ""}`.trim();
+          const errorMessage = error instanceof Error ? error.message : "";
+          const quotaLimited = /额度|quota/i.test(errorMessage);
+          const content = quotaLimited ? errorMessage : `${copy.chat.backendDown}\n\n${errorMessage}`.trim();
           setMessages((current) => current.some((item) => item.role === "agent" && !item.content)
             ? current.map((item) => item.role === "agent" && !item.content ? { ...item, content } : item)
             : [...current, optimisticMessage("agent", content)]);

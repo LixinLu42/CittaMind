@@ -24,6 +24,12 @@ export const dictionaries = {
       online: "在线",
       unavailable: "服务不可用"
     },
+    usage: {
+      label: "额度",
+      daily: "今日",
+      window5h: "5小时",
+      depleted: "额度不足"
+    },
     chat: {
       title: "新对话",
       running: "thinking...",
@@ -92,6 +98,12 @@ export const dictionaries = {
       connecting: "Connecting",
       online: "Online",
       unavailable: "Service unavailable"
+    },
+    usage: {
+      label: "Quota",
+      daily: "Today",
+      window5h: "5h",
+      depleted: "Low quota"
     },
     chat: {
       title: "New chat",

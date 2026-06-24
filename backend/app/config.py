@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 import os
 from pathlib import Path
@@ -39,6 +39,22 @@ def _first_env_bool(*names: str, default: bool = False) -> bool:
     return default
 
 
+def _first_env_int(*names: str, default: int) -> int:
+    for name in names:
+        value = os.getenv(name)
+        if value is not None:
+            return int(value.strip())
+    return default
+
+
+def _first_env_float(*names: str, default: float) -> float:
+    for name in names:
+        value = os.getenv(name)
+        if value is not None:
+            return float(value.strip())
+    return default
+
+
 @dataclass(frozen=True)
 class Settings:
     backend_host: str = "127.0.0.1"
@@ -58,6 +74,22 @@ class Settings:
     auth_secret: str = ""
     local_runtime_path: Path = PROJECT_DIR / "vendor"
     data_dir: Path = PROJECT_DIR / "backend" / "app" / "data"
+    usage_enabled: bool = True
+    usage_cost_multiplier: float = 2.0
+    usage_limit_5h_points: int = 900
+    usage_limit_daily_points: int = 1600
+    usage_limit_weekly_points: int = 6000
+    usage_feature_daily_limits: dict[str, int] = field(default_factory=lambda: {
+        "chat": 80,
+        "vision": 4,
+        "image_generation": 20,
+        "video_generation": 1,
+        "speech": 5,
+        "music": 2,
+        "coding_agent": 25,
+        "project_automation": 20,
+        "web_research": 20,
+    })
 
     @property
     def live_engine_configured(self) -> bool:
@@ -109,4 +141,9 @@ def get_settings() -> Settings:
         auth_secret=_first_env("CITTAMIND_AUTH_SECRET", default=""),
         local_runtime_path=runtime_path,
         data_dir=data_dir,
+        usage_enabled=_first_env_bool("CITTAMIND_USAGE_ENABLED", default=True),
+        usage_cost_multiplier=_first_env_float("CITTAMIND_USAGE_COST_MULTIPLIER", default=2.0),
+        usage_limit_5h_points=_first_env_int("CITTAMIND_USAGE_LIMIT_5H_POINTS", default=900),
+        usage_limit_daily_points=_first_env_int("CITTAMIND_USAGE_LIMIT_DAILY_POINTS", default=1600),
+        usage_limit_weekly_points=_first_env_int("CITTAMIND_USAGE_LIMIT_WEEKLY_POINTS", default=6000),
     )

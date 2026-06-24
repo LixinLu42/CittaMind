@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 
 from backend.app.auth import AUTH_COOKIE_NAME, verify_session_token
 from backend.app.config import get_settings
-from backend.app.routes import attachments, auth, capabilities, chat, conversations, generated, health, tasks
+from backend.app.routes import attachments, auth, capabilities, chat, conversations, generated, health, tasks, usage
 
 
 settings = get_settings()
@@ -53,6 +53,7 @@ app.include_router(conversations.router)
 app.include_router(attachments.router)
 app.include_router(generated.router)
 app.include_router(tasks.router)
+app.include_router(usage.router)
 
 
 @app.get("/")

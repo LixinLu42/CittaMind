@@ -12,6 +12,7 @@ from backend.app.agent_runtime.tool_router import ToolRouter
 from backend.app.config import Settings
 from backend.app.schemas import Attachment, ChatRequest, ChatResponse, ThinkingMode, ToolTrace
 from backend.app.storage import get_conversation_store, task_store
+from backend.app.usage import UsageLimitError, UsageTracker
 
 
 ProgressCallback = Callable[[str, dict[str, object]], Awaitable[None]]
@@ -42,6 +43,14 @@ class AgentRuntime:
             await progress("trace", context_trace.model_dump(mode="json"))
             await progress("status", {"stage": "executing", "status": "running"})
 
+        usage_tracker = UsageTracker(self.settings)
+        reservation = usage_tracker.reserve(
+            request=request,
+            conversation_messages=conversation.messages,
+            session_id=session.id,
+            task_id=task_id,
+        )
+
         if progress:
             await progress("status", {"stage": "responding", "status": "running"})
 
@@ -56,7 +65,11 @@ class AgentRuntime:
                 task_id=task_id,
                 progress=progress,
             )
+        except UsageLimitError:
+            usage_tracker.release(reservation)
+            raise
         except Exception as exc:
+            usage_tracker.release(reservation)
             raise RuntimeError("智能服务暂时不可用，请稍后重试。") from exc
 
         answer = str(engine_result["answer"])
@@ -79,6 +92,13 @@ class AgentRuntime:
             summary=answer,
             traces=traces,
         )
+        usage_quota = usage_tracker.settle(
+            reservation,
+            request=request,
+            engine_result=engine_result,
+            answer=answer,
+            traces=traces,
+        )
 
         return ChatResponse(
             answer=answer,
@@ -89,6 +109,7 @@ class AgentRuntime:
             engine_mode=str(engine_result["mode"]),
             runtime_mode="production",
             truncated=bool(engine_result.get("truncated", False)),
+            usage_quota=usage_quota,
         )
 
     async def _run_conversation_threaded(

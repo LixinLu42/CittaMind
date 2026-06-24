@@ -3,12 +3,13 @@ from __future__ import annotations
 import asyncio
 import json
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
 from backend.app.agent_runtime.runtime import AgentRuntime
 from backend.app.config import get_settings
 from backend.app.schemas import ChatRequest, ChatResponse
+from backend.app.usage import UsageLimitError
 
 router = APIRouter(prefix="/api", tags=["chat"])
 SSE_KEEPALIVE_SECONDS = 10.0
@@ -17,7 +18,10 @@ SSE_KEEPALIVE_SECONDS = 10.0
 @router.post("/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest) -> ChatResponse:
     runtime = AgentRuntime(get_settings())
-    return await runtime.chat(request)
+    try:
+        return await runtime.chat(request)
+    except UsageLimitError as exc:
+        raise HTTPException(status_code=429, detail=exc.public_message) from exc
 
 
 def _sse(event: str, payload: object) -> str:
@@ -36,6 +40,8 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
             try:
                 response = await AgentRuntime(get_settings()).chat(request, progress=progress)
                 await queue.put(("complete", response.model_dump(mode="json")))
+            except UsageLimitError as exc:
+                await queue.put(("error", {"message": exc.public_message}))
             except Exception:  # pragma: no cover - surfaced to the client
                 await queue.put(("error", {"message": "智能服务暂时不可用，请稍后重试。"}))
 

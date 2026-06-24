@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { CheckCircle2, Globe2, Layers3, LoaderCircle, LogOut, PanelLeft, PanelRight, WifiOff } from "lucide-react";
+import { CheckCircle2, Gauge, Globe2, Layers3, LoaderCircle, LogOut, PanelLeft, PanelRight, WifiOff } from "lucide-react";
 import { ChatPanel } from "../components/ChatPanel";
 import { ConversationSidebar } from "../components/ConversationSidebar";
 import { InspectorPanel } from "../components/InspectorPanel";
@@ -11,7 +11,8 @@ import {
   type Conversation,
   type ConversationSummary,
   type Task,
-  type ToolTrace
+  type ToolTrace,
+  type UsageQuota
 } from "../lib/api";
 import { dictionaries, type Locale } from "../lib/i18n";
 
@@ -27,6 +28,7 @@ export default function Home() {
   const [traces, setTraces] = useState<ToolTrace[]>([]);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [conversation, setConversation] = useState<Conversation | null>(null);
+  const [usageQuota, setUsageQuota] = useState<UsageQuota | null>(null);
   const [status, setStatus] = useState<"connecting" | "online" | "unavailable">("connecting");
   const [stage, setStage] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -41,6 +43,7 @@ export default function Home() {
     setTraces([]);
     setConversations([]);
     setConversation(null);
+    setUsageQuota(null);
     setStage(null);
   };
 
@@ -57,6 +60,12 @@ export default function Home() {
     const response = await api.conversations();
     setConversations(response.conversations);
     return response.conversations;
+  };
+
+  const refreshUsage = async () => {
+    const quota = await api.usage();
+    setUsageQuota(quota);
+    return quota;
   };
 
   const selectConversation = async (sessionId: string) => {
@@ -94,7 +103,8 @@ export default function Home() {
     const [nextConversation] = await Promise.all([
       api.conversation(sessionId),
       refreshConversations(),
-      api.tasks().then((response) => setTasks(response.tasks))
+      api.tasks().then((response) => setTasks(response.tasks)),
+      refreshUsage().catch(() => null)
     ]);
     setConversation(nextConversation);
     return nextConversation;
@@ -113,14 +123,16 @@ export default function Home() {
   };
 
   const loadWorkspace = async (isMounted: () => boolean = () => true) => {
-    const [capabilityResult, taskResult, conversationResult] = await Promise.allSettled([
+    const [capabilityResult, taskResult, conversationResult, usageResult] = await Promise.allSettled([
       api.capabilities(),
       api.tasks(),
-      api.conversations()
+      api.conversations(),
+      api.usage()
     ]);
     if (!isMounted()) return;
     if (capabilityResult.status === "fulfilled") setCapabilities(capabilityResult.value.capabilities);
     if (taskResult.status === "fulfilled") setTasks(taskResult.value.tasks);
+    if (usageResult.status === "fulfilled") setUsageQuota(usageResult.value);
     const conversationSummaries = conversationResult.status === "fulfilled" ? conversationResult.value.conversations : [];
     if (conversationResult.status === "fulfilled") setConversations(conversationSummaries);
     const querySession = new URLSearchParams(window.location.search).get("session");
@@ -236,6 +248,15 @@ export default function Home() {
   );
 
   const StatusIcon = status === "online" ? CheckCircle2 : status === "unavailable" ? WifiOff : LoaderCircle;
+  const usageDepleted = Boolean(usageQuota && (
+    usageQuota.points_remaining_5h <= 0
+    || usageQuota.points_remaining_daily <= 0
+    || usageQuota.points_remaining_weekly <= 0
+  ));
+  const usageTitle = usageQuota ? [
+    `${t.usage.window5h}: ${usageQuota.points_remaining_5h}/${usageQuota.points_limit_5h}`,
+    `${t.usage.daily}: ${usageQuota.points_remaining_daily}/${usageQuota.points_limit_daily}`,
+  ].join(" · ") : "";
 
   if (authStatus !== "authenticated") {
     return (
@@ -285,6 +306,14 @@ export default function Home() {
         </div>
         <div className="header-controls">
           <span className={`connection-status ${status}`}><StatusIcon className={status === "connecting" ? "spinner" : ""} size={14} />{t.status[status]}</span>
+          {usageQuota?.enabled ? (
+            <span className={`usage-status ${usageDepleted ? "depleted" : ""}`} title={usageTitle}>
+              <Gauge size={14} />
+              <span>{t.usage.label}</span>
+              <strong>{usageQuota.points_remaining_daily}/{usageQuota.points_limit_daily}</strong>
+              <small>{t.usage.window5h} {usageQuota.points_remaining_5h}</small>
+            </span>
+          ) : null}
           <button className="icon-button" type="button" onClick={() => void handleLogout()} title={t.auth.logout} aria-label={t.auth.logout}><LogOut size={16} /></button>
           <div className="language-control" aria-label={t.languageLabel}>
             <Globe2 size={14} />
@@ -316,6 +345,7 @@ export default function Home() {
           onConversationUpdated={refreshActiveConversation}
           onTraces={setTraces}
           onStage={setStage}
+          onUsageQuota={setUsageQuota}
         />
 
         <InspectorPanel

@@ -46,7 +46,7 @@ a { color: inherit; }
   position: relative;
   z-index: 50;
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr) 320px;
+  grid-template-columns: 248px minmax(0, 1fr) 430px;
   align-items: center;
   height: 64px;
   border-bottom: 1px solid var(--line);
@@ -63,6 +63,12 @@ a { color: inherit; }
 .connection-status { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.75rem; font-weight: 700; }
 .connection-status.online { color: var(--accent); }
 .connection-status.unavailable { color: var(--rose); }
+.usage-status { display: inline-flex; height: 32px; align-items: center; gap: 6px; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 0 9px; background: var(--surface); color: var(--muted); font-size: 0.7rem; font-weight: 760; }
+.usage-status svg { flex: 0 0 auto; color: var(--blue); }
+.usage-status strong { color: var(--text); font-size: 0.72rem; }
+.usage-status small { color: #8a918d; font-size: 0.64rem; font-weight: 720; white-space: nowrap; }
+.usage-status.depleted { border-color: rgba(164, 73, 103, 0.3); background: #fbf0f3; color: var(--rose); }
+.usage-status.depleted svg, .usage-status.depleted strong { color: var(--rose); }
 .language-control { display: inline-flex; align-items: center; gap: 2px; padding: 3px 4px 3px 8px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); color: var(--muted); }
 .language-control button { min-width: 39px; height: 27px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted); font-size: 0.73rem; font-weight: 800; }
 .language-control button.active { background: var(--text); color: #fff; }
@@ -258,6 +264,9 @@ a { color: inherit; }
   .header-conversation small, .connection-status { display: none; }
   .header-conversation strong { max-width: 48vw; font-size: 0.78rem; }
   .header-controls { gap: 5px; padding: 0 8px 0 0; }
+  .usage-status { height: 30px; gap: 4px; padding: 0 8px; }
+  .usage-status span, .usage-status small { display: none; }
+  .usage-status strong { font-size: 0.66rem; }
   .language-control { padding-left: 6px; }
   .language-control svg { display: none; }
   .language-control button { min-width: 34px; }

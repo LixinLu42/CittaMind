@@ -86,6 +86,25 @@ class ToolTrace(BaseModel):
     mode: str = "mock"
 
 
+class UsageQuota(BaseModel):
+    enabled: bool = True
+    multiplier: float = 2.0
+    points_limit_5h: int
+    points_used_5h: int
+    points_remaining_5h: int
+    points_limit_daily: int
+    points_used_daily: int
+    points_remaining_daily: int
+    points_limit_weekly: int
+    points_used_weekly: int
+    points_remaining_weekly: int
+    reset_at_5h: datetime
+    reset_at_daily: datetime
+    reset_at_weekly: datetime
+    feature_daily_limits: dict[str, int] = Field(default_factory=dict)
+    feature_daily_used: dict[str, int] = Field(default_factory=dict)
+
+
 class ChatResponse(BaseModel):
     answer: str
     task_id: str
@@ -95,6 +114,7 @@ class ChatResponse(BaseModel):
     engine_mode: str = "sandbox"
     runtime_mode: str = "sandbox"
     truncated: bool = False
+    usage_quota: UsageQuota | None = None
 
 
 class ConversationMessage(BaseModel):

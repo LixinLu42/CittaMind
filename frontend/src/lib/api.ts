@@ -49,6 +49,25 @@ export type Artifact = {
   mime_type: string;
 };
 
+export type UsageQuota = {
+  enabled: boolean;
+  multiplier: number;
+  points_limit_5h: number;
+  points_used_5h: number;
+  points_remaining_5h: number;
+  points_limit_daily: number;
+  points_used_daily: number;
+  points_remaining_daily: number;
+  points_limit_weekly: number;
+  points_used_weekly: number;
+  points_remaining_weekly: number;
+  reset_at_5h: string;
+  reset_at_daily: string;
+  reset_at_weekly: string;
+  feature_daily_limits: Record<string, number>;
+  feature_daily_used: Record<string, number>;
+};
+
 export type ConversationMessage = {
   id: string;
   role: "user" | "agent";
@@ -79,6 +98,7 @@ export type ChatResponse = {
   engine_mode: string;
   runtime_mode: string;
   truncated: boolean;
+  usage_quota?: UsageQuota | null;
 };
 
 export type Task = {
@@ -201,6 +221,7 @@ export const api = {
     request<AuthSession>("/api/auth/login", { method: "POST", body: JSON.stringify({ username, password }) }),
   logout: () => request<void>("/api/auth/logout", { method: "POST" }),
   capabilities: () => request<{ capabilities: Capability[] }>("/api/capabilities"),
+  usage: () => request<UsageQuota>("/api/usage"),
   tasks: () => request<{ tasks: Task[] }>("/api/tasks"),
   conversations: () => request<{ conversations: ConversationSummary[] }>("/api/conversations"),
   conversation: (sessionId: string) => request<Conversation>(`/api/conversations/${sessionId}`),

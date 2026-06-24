@@ -30,6 +30,10 @@ def test_api_requires_fixed_account_login() -> None:
             allowed = await client.get("/api/conversations")
             assert allowed.status_code == 200
 
+            quota = await client.get("/api/usage")
+            assert quota.status_code == 200
+            assert quota.json()["points_remaining_daily"] >= 0
+
             logout = await client.post("/api/auth/logout")
             assert logout.status_code == 204
 

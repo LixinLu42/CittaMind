@@ -94,6 +94,7 @@ class EngineeringRuntimeClient:
                 tool_traces: list[ToolTrace] = []
                 artifacts: list[Artifact] = []
                 tool_started_at: dict[str, float] = {}
+                usage_totals: dict[str, int] = {}
                 for event in engine.submit(user_content):
                     event_type = event[0]
                     if event_type == "text":
@@ -136,6 +137,9 @@ class EngineeringRuntimeClient:
                         tool_traces.append(trace)
                         if emit:
                             emit("trace", trace.model_dump(mode="json"))
+                    elif event_type == "usage":
+                        payload = event[1] if len(event) > 1 else {}
+                        _merge_usage_totals(usage_totals, payload)
 
                 tail = sanitizer.flush()
                 if tail:
@@ -176,6 +180,7 @@ class EngineeringRuntimeClient:
             "tool_traces": tool_traces,
             "artifacts": artifacts,
             "truncated": truncated,
+            "usage": usage_totals,
         }
 
     def _build_system_prompt(self, capability_id: CapabilityId | None) -> str:
@@ -435,6 +440,28 @@ def _mime_type_for_language(language: str, filename: str) -> str:
         "txt": "text/plain",
     }
     return mapping.get(extension, "text/plain")
+
+
+def _merge_usage_totals(totals: dict[str, int], payload: Any) -> None:
+    if not isinstance(payload, dict):
+        payload = getattr(payload, "__dict__", {})
+    if not isinstance(payload, dict):
+        return
+    nested = payload.get("usage")
+    if isinstance(nested, dict):
+        _merge_usage_totals(totals, nested)
+
+    mapping = {
+        "input_tokens": ("input_tokens", "prompt_tokens"),
+        "output_tokens": ("output_tokens", "completion_tokens"),
+        "cache_read_input_tokens": ("cache_read_input_tokens", "cached_tokens", "cache_tokens"),
+    }
+    for normalized, aliases in mapping.items():
+        for alias in aliases:
+            value = payload.get(alias)
+            if isinstance(value, (int, float)):
+                totals[normalized] = totals.get(normalized, 0) + int(value)
+                break
 
 
 def _looks_chinese(text: str) -> bool:
