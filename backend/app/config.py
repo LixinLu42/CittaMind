@@ -55,6 +55,7 @@ class Settings:
     live_engine_enabled: bool = False
     capability_api_host: str = "https://api.minimaxi.com"
     token_plan_mcp_command: str = ""
+    auth_secret: str = ""
     local_runtime_path: Path = PROJECT_DIR / "vendor"
     data_dir: Path = PROJECT_DIR / "backend" / "app" / "data"
 
@@ -105,6 +106,7 @@ def get_settings() -> Settings:
         live_engine_enabled=_first_env_bool("CITTAMIND_ENABLE_LIVE_ENGINE", default=False),
         capability_api_host=capability_api_host,
         token_plan_mcp_command=os.getenv("CITTAMIND_TOKEN_PLAN_MCP_COMMAND", ""),
+        auth_secret=_first_env("CITTAMIND_AUTH_SECRET", default=""),
         local_runtime_path=runtime_path,
         data_dir=data_dir,
     )

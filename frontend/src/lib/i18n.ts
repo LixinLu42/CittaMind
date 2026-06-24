@@ -6,6 +6,16 @@ export const dictionaries = {
     common: {
       close: "关闭"
     },
+    auth: {
+      title: "登录 CittaMind",
+      description: "请输入授权账号继续使用。",
+      username: "账号",
+      password: "密码",
+      submit: "登录",
+      checking: "检查登录状态",
+      invalid: "账号或密码不正确。",
+      logout: "退出登录"
+    },
     header: {
       title: "今天想完成什么？"
     },
@@ -64,6 +74,16 @@ export const dictionaries = {
     languageLabel: "Language",
     common: {
       close: "Close"
+    },
+    auth: {
+      title: "Sign in to CittaMind",
+      description: "Enter the authorized account to continue.",
+      username: "Username",
+      password: "Password",
+      submit: "Sign in",
+      checking: "Checking session",
+      invalid: "Invalid username or password.",
+      logout: "Sign out"
     },
     header: {
       title: "What would you like to accomplish?"

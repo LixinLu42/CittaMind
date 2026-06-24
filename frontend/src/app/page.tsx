@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle2, Globe2, Layers3, LoaderCircle, PanelLeft, PanelRight, WifiOff } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { CheckCircle2, Globe2, Layers3, LoaderCircle, LogOut, PanelLeft, PanelRight, WifiOff } from "lucide-react";
 import { ChatPanel } from "../components/ChatPanel";
 import { ConversationSidebar } from "../components/ConversationSidebar";
 import { InspectorPanel } from "../components/InspectorPanel";
@@ -17,6 +17,11 @@ import { dictionaries, type Locale } from "../lib/i18n";
 
 export default function Home() {
   const [locale, setLocale] = useState<Locale>("zh");
+  const [authStatus, setAuthStatus] = useState<"checking" | "authenticated" | "anonymous">("checking");
+  const [loginUsername, setLoginUsername] = useState("meta123");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [loggingIn, setLoggingIn] = useState(false);
   const [capabilities, setCapabilities] = useState<Capability[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [traces, setTraces] = useState<ToolTrace[]>([]);
@@ -29,6 +34,15 @@ export default function Home() {
   const conversationIdRef = useRef<string | null>(null);
   const refreshActiveConversationRef = useRef<(sessionId: string) => Promise<Conversation | null>>(async () => null);
   const t = dictionaries[locale];
+
+  const resetWorkspace = () => {
+    setCapabilities([]);
+    setTasks([]);
+    setTraces([]);
+    setConversations([]);
+    setConversation(null);
+    setStage(null);
+  };
 
   const updateUrl = (sessionId?: string) => {
     const url = new URL(window.location.href);
@@ -98,6 +112,60 @@ export default function Home() {
     }
   };
 
+  const loadWorkspace = async (isMounted: () => boolean = () => true) => {
+    const [capabilityResult, taskResult, conversationResult] = await Promise.allSettled([
+      api.capabilities(),
+      api.tasks(),
+      api.conversations()
+    ]);
+    if (!isMounted()) return;
+    if (capabilityResult.status === "fulfilled") setCapabilities(capabilityResult.value.capabilities);
+    if (taskResult.status === "fulfilled") setTasks(taskResult.value.tasks);
+    const conversationSummaries = conversationResult.status === "fulfilled" ? conversationResult.value.conversations : [];
+    if (conversationResult.status === "fulfilled") setConversations(conversationSummaries);
+    const querySession = new URLSearchParams(window.location.search).get("session");
+    const savedSession = window.localStorage.getItem("cittamind:last-session");
+    const target = querySession ?? savedSession ?? conversationSummaries[0]?.id;
+    if (target) {
+      try {
+        const restored = await api.conversation(target);
+        if (isMounted()) {
+          setConversation(restored);
+          updateUrl(restored.id);
+        }
+      } catch {
+        updateUrl();
+      }
+    }
+  };
+
+  const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (loggingIn) return;
+    setLoggingIn(true);
+    setLoginError("");
+    try {
+      const session = await api.login(loginUsername.trim(), loginPassword);
+      if (!session.authenticated) throw new Error("Login failed");
+      setAuthStatus("authenticated");
+      setLoginPassword("");
+      await loadWorkspace();
+    } catch {
+      setAuthStatus("anonymous");
+      setLoginError(t.auth.invalid);
+    } finally {
+      setLoggingIn(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await api.logout().catch(() => undefined);
+    resetWorkspace();
+    updateUrl();
+    setLoginPassword("");
+    setAuthStatus("anonymous");
+  };
+
   useEffect(() => {
     conversationIdRef.current = conversation?.id ?? null;
   }, [conversation?.id]);
@@ -138,27 +206,21 @@ export default function Home() {
     if (savedLocale === "zh" || savedLocale === "en") setLocale(savedLocale);
 
     void refreshServiceStatus();
-    Promise.allSettled([api.capabilities(), api.tasks(), api.conversations()])
-      .then(async ([capabilityResult, taskResult, conversationResult]) => {
+    api.authSession()
+      .then(async (session) => {
         if (!mounted) return;
-        if (capabilityResult.status === "fulfilled") setCapabilities(capabilityResult.value.capabilities);
-        if (taskResult.status === "fulfilled") setTasks(taskResult.value.tasks);
-        const conversationSummaries = conversationResult.status === "fulfilled" ? conversationResult.value.conversations : [];
-        if (conversationResult.status === "fulfilled") setConversations(conversationSummaries);
-        const querySession = new URLSearchParams(window.location.search).get("session");
-        const savedSession = window.localStorage.getItem("cittamind:last-session");
-        const target = querySession ?? savedSession ?? conversationSummaries[0]?.id;
-        if (target) {
-          try {
-            const restored = await api.conversation(target);
-            if (mounted) {
-              setConversation(restored);
-              updateUrl(restored.id);
-            }
-          } catch {
-            updateUrl();
-          }
+        if (!session.authenticated) {
+          resetWorkspace();
+          setAuthStatus("anonymous");
+          return;
         }
+        setAuthStatus("authenticated");
+        await loadWorkspace(() => mounted);
+      })
+      .catch(() => {
+        if (!mounted) return;
+        resetWorkspace();
+        setAuthStatus("anonymous");
       });
     return () => { mounted = false; };
   }, []);
@@ -175,6 +237,44 @@ export default function Home() {
 
   const StatusIcon = status === "online" ? CheckCircle2 : status === "unavailable" ? WifiOff : LoaderCircle;
 
+  if (authStatus !== "authenticated") {
+    return (
+      <main className="auth-page">
+        <div className="auth-topbar">
+          <span className={`connection-status ${status}`}><StatusIcon className={status === "connecting" ? "spinner" : ""} size={14} />{t.status[status]}</span>
+          <div className="language-control" aria-label={t.languageLabel}>
+            <Globe2 size={14} />
+            <button className={locale === "zh" ? "active" : ""} onClick={() => changeLocale("zh")}>中文</button>
+            <button className={locale === "en" ? "active" : ""} onClick={() => changeLocale("en")}>EN</button>
+          </div>
+        </div>
+        <section className="auth-panel" aria-label={t.auth.title}>
+          <span className="brand-symbol"><Layers3 size={18} /></span>
+          <h1>{t.auth.title}</h1>
+          <p>{t.auth.description}</p>
+          {authStatus === "checking" ? (
+            <div className="auth-checking"><LoaderCircle className="spinner" size={17} />{t.auth.checking}</div>
+          ) : (
+            <form className="auth-form" onSubmit={handleLogin}>
+              <label>
+                <span>{t.auth.username}</span>
+                <input autoComplete="username" autoFocus value={loginUsername} onChange={(event) => setLoginUsername(event.target.value)} />
+              </label>
+              <label>
+                <span>{t.auth.password}</span>
+                <input autoComplete="current-password" type="password" value={loginPassword} onChange={(event) => setLoginPassword(event.target.value)} />
+              </label>
+              {loginError ? <p className="auth-error">{loginError}</p> : null}
+              <button type="submit" disabled={loggingIn || !loginUsername.trim() || !loginPassword}>
+                {loggingIn ? t.chat.running : t.auth.submit}
+              </button>
+            </form>
+          )}
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="app-shell">
       <header className="app-header">
@@ -185,6 +285,7 @@ export default function Home() {
         </div>
         <div className="header-controls">
           <span className={`connection-status ${status}`}><StatusIcon className={status === "connecting" ? "spinner" : ""} size={14} />{t.status[status]}</span>
+          <button className="icon-button" type="button" onClick={() => void handleLogout()} title={t.auth.logout} aria-label={t.auth.logout}><LogOut size={16} /></button>
           <div className="language-control" aria-label={t.languageLabel}>
             <Globe2 size={14} />
             <button className={locale === "zh" ? "active" : ""} onClick={() => changeLocale("zh")}>中文</button>

@@ -4,10 +4,12 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
+  const cookie = request.headers.get("cookie");
   const upstream = await fetch(`${BACKEND_URL}/api/chat/stream`, {
     method: "POST",
     headers: {
-      "Content-Type": request.headers.get("content-type") ?? "application/json"
+      "Content-Type": request.headers.get("content-type") ?? "application/json",
+      ...(cookie ? { Cookie: cookie } : {})
     },
     body: await request.text(),
     cache: "no-store"

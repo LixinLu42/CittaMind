@@ -42,6 +42,16 @@ class CapabilitiesResponse(BaseModel):
     capabilities: list[Capability]
 
 
+class LoginRequest(BaseModel):
+    username: str = Field(..., min_length=1)
+    password: str = Field(..., min_length=1)
+
+
+class AuthSession(BaseModel):
+    authenticated: bool
+    username: str | None = None
+
+
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1)
     session_id: str | None = None

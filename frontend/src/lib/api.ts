@@ -9,6 +9,11 @@ export type HealthResponse = {
   runtime_mode: string;
 };
 
+export type AuthSession = {
+  authenticated: boolean;
+  username?: string | null;
+};
+
 export type Capability = {
   id: string;
   name: string;
@@ -117,6 +122,7 @@ function parseSseFrame(frame: string): ParsedSseFrame | null {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
+    credentials: "include",
     headers: {
       "Content-Type": "application/json",
       ...(init?.headers ?? {})
@@ -146,7 +152,8 @@ async function streamChat(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
-    signal
+    signal,
+    credentials: "include"
   });
   if (!response.ok || !response.body) throw new Error(`Stream failed: ${response.status}`);
 
@@ -188,6 +195,10 @@ async function streamChat(
 
 export const api = {
   health: () => request<HealthResponse>("/api/health"),
+  authSession: () => request<AuthSession>("/api/auth/session"),
+  login: (username: string, password: string) =>
+    request<AuthSession>("/api/auth/login", { method: "POST", body: JSON.stringify({ username, password }) }),
+  logout: () => request<void>("/api/auth/logout", { method: "POST" }),
   capabilities: () => request<{ capabilities: Capability[] }>("/api/capabilities"),
   tasks: () => request<{ tasks: Task[] }>("/api/tasks"),
   conversations: () => request<{ conversations: ConversationSummary[] }>("/api/conversations"),
@@ -214,6 +225,7 @@ export const api = {
   uploadAttachment: async (file: File): Promise<Attachment> => {
     const response = await fetch(`${API_BASE}/api/attachments`, {
       method: "POST",
+      credentials: "include",
       headers: {
         "Content-Type": file.type || "application/octet-stream",
         "X-Filename": encodeURIComponent(file.name)

@@ -1,10 +1,12 @@
 from __future__ import annotations
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
+from backend.app.auth import AUTH_COOKIE_NAME, verify_session_token
 from backend.app.config import get_settings
-from backend.app.routes import attachments, capabilities, chat, conversations, generated, health, tasks
+from backend.app.routes import attachments, auth, capabilities, chat, conversations, generated, health, tasks
 
 
 settings = get_settings()
@@ -14,6 +16,7 @@ app = FastAPI(
     version="0.1.0",
     description="Local MVP backend for CittaMind capability orchestration.",
 )
+app.state.settings = settings
 
 app.add_middleware(
     CORSMiddleware,
@@ -23,7 +26,27 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+PUBLIC_API_PATHS = {
+    "/api/health",
+    "/api/auth/login",
+    "/api/auth/logout",
+    "/api/auth/session",
+}
+
+
+@app.middleware("http")
+async def require_authenticated_api(request: Request, call_next):
+    if request.method == "OPTIONS":
+        return await call_next(request)
+    if request.url.path.startswith("/api/") and request.url.path not in PUBLIC_API_PATHS:
+        token = request.cookies.get(AUTH_COOKIE_NAME)
+        if not verify_session_token(token, settings):
+            return JSONResponse({"detail": "Not authenticated"}, status_code=401)
+    return await call_next(request)
+
+
 app.include_router(health.router)
+app.include_router(auth.router)
 app.include_router(capabilities.router)
 app.include_router(chat.router)
 app.include_router(conversations.router)

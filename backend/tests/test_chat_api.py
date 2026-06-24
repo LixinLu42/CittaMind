@@ -49,6 +49,8 @@ def test_chat_stream_persists_one_native_session(monkeypatch, tmp_path) -> None:
     async def scenario() -> None:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            login = await client.post("/api/auth/login", json={"username": "meta123", "password": "meta123"})
+            assert login.status_code == 200
             created = (await client.post("/api/conversations", json={"title": "新对话"})).json()
             response = await client.post(
                 "/api/chat/stream",
@@ -103,6 +105,8 @@ def test_chat_stream_sends_keepalive_while_waiting(monkeypatch) -> None:
 
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            login = await client.post("/api/auth/login", json={"username": "meta123", "password": "meta123"})
+            assert login.status_code == 200
             response = await client.post(
                 "/api/chat/stream",
                 json={"message": "慢一点", "session_id": "session_keepalive", "attachments": []},
