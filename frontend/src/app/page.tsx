@@ -86,6 +86,18 @@ export default function Home() {
     return nextConversation;
   };
 
+  const refreshServiceStatus = async () => {
+    setStatus((current) => current === "online" ? current : "connecting");
+    try {
+      await api.health();
+      setStatus("online");
+      return true;
+    } catch {
+      setStatus("unavailable");
+      return false;
+    }
+  };
+
   useEffect(() => {
     conversationIdRef.current = conversation?.id ?? null;
   }, [conversation?.id]);
@@ -98,12 +110,12 @@ export default function Home() {
     let refreshing = false;
     const refreshVisibleConversation = () => {
       if (document.visibilityState === "hidden" || refreshing) return;
+      void refreshServiceStatus();
       const sessionId = conversationIdRef.current;
       if (!sessionId) return;
       refreshing = true;
       refreshActiveConversationRef.current(sessionId)
-        .then(() => setStatus("online"))
-        .catch(() => setStatus("unavailable"))
+        .catch(() => undefined)
         .finally(() => { refreshing = false; });
     };
     const refreshOnVisible = () => {
@@ -125,17 +137,17 @@ export default function Home() {
     const savedLocale = window.localStorage.getItem("cittamind:locale");
     if (savedLocale === "zh" || savedLocale === "en") setLocale(savedLocale);
 
-    Promise.all([api.health(), api.capabilities(), api.tasks(), api.conversations()])
-      .then(async ([, capabilityResponse, taskResponse, conversationResponse]) => {
+    void refreshServiceStatus();
+    Promise.allSettled([api.capabilities(), api.tasks(), api.conversations()])
+      .then(async ([capabilityResult, taskResult, conversationResult]) => {
         if (!mounted) return;
-        setCapabilities(capabilityResponse.capabilities);
-        setTasks(taskResponse.tasks);
-        setConversations(conversationResponse.conversations);
-        setStatus("online");
-
+        if (capabilityResult.status === "fulfilled") setCapabilities(capabilityResult.value.capabilities);
+        if (taskResult.status === "fulfilled") setTasks(taskResult.value.tasks);
+        const conversationSummaries = conversationResult.status === "fulfilled" ? conversationResult.value.conversations : [];
+        if (conversationResult.status === "fulfilled") setConversations(conversationSummaries);
         const querySession = new URLSearchParams(window.location.search).get("session");
         const savedSession = window.localStorage.getItem("cittamind:last-session");
-        const target = querySession ?? savedSession ?? conversationResponse.conversations[0]?.id;
+        const target = querySession ?? savedSession ?? conversationSummaries[0]?.id;
         if (target) {
           try {
             const restored = await api.conversation(target);
@@ -147,8 +159,7 @@ export default function Home() {
             updateUrl();
           }
         }
-      })
-      .catch(() => mounted && setStatus("unavailable"));
+      });
     return () => { mounted = false; };
   }, []);
 

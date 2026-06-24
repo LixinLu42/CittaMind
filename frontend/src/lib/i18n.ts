@@ -12,7 +12,7 @@ export const dictionaries = {
     status: {
       connecting: "连接中",
       online: "在线",
-      unavailable: "服务未连接"
+      unavailable: "服务不可用"
     },
     chat: {
       title: "新对话",
@@ -71,7 +71,7 @@ export const dictionaries = {
     status: {
       connecting: "Connecting",
       online: "Online",
-      unavailable: "Service offline"
+      unavailable: "Service unavailable"
     },
     chat: {
       title: "New chat",
