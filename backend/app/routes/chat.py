@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
@@ -13,6 +14,7 @@ from backend.app.usage import UsageLimitError
 
 router = APIRouter(prefix="/api", tags=["chat"])
 SSE_KEEPALIVE_SECONDS = 10.0
+logger = logging.getLogger(__name__)
 
 
 @router.post("/chat", response_model=ChatResponse)
@@ -32,18 +34,28 @@ def _sse(event: str, payload: object) -> str:
 async def chat_stream(request: ChatRequest) -> StreamingResponse:
     async def events():
         queue: asyncio.Queue[tuple[str, object]] = asyncio.Queue()
+        stream_open = True
 
         async def progress(event: str, payload: dict[str, object]) -> None:
-            await queue.put((event, payload))
+            if stream_open:
+                await queue.put((event, payload))
 
         async def run() -> None:
             try:
                 response = await AgentRuntime(get_settings()).chat(request, progress=progress)
-                await queue.put(("complete", response.model_dump(mode="json")))
+                if stream_open:
+                    await queue.put(("complete", response.model_dump(mode="json")))
             except UsageLimitError as exc:
-                await queue.put(("error", {"message": exc.public_message}))
-            except Exception:  # pragma: no cover - surfaced to the client
-                await queue.put(("error", {"message": "智能服务暂时不可用，请稍后重试。"}))
+                if stream_open:
+                    await queue.put(("error", {"message": exc.public_message}))
+            except Exception:
+                logger.exception(
+                    "Chat stream failed session_id=%s message_prefix=%r",
+                    request.session_id,
+                    request.message[:120],
+                )
+                if stream_open:
+                    await queue.put(("error", {"message": "智能服务暂时不可用，请稍后重试。"}))
 
         producer = asyncio.create_task(run())
         try:
@@ -57,8 +69,13 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
                 if event in {"complete", "error"}:
                     break
         finally:
+            stream_open = False
             if not producer.done():
-                producer.cancel()
+                logger.info(
+                    "Chat stream client disconnected; background run continues session_id=%s message_prefix=%r",
+                    request.session_id,
+                    request.message[:120],
+                )
 
     return StreamingResponse(
         events(),

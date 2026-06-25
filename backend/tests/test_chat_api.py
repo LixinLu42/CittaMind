@@ -31,6 +31,12 @@ class FakeEngine:
         return self._last
 
 
+class FailingEngine(FakeEngine):
+    def submit(self, user_input):
+        self._session_store.append_message({"role": "user", "content": user_input})
+        yield ("error", "provider detail")
+
+
 def test_chat_stream_persists_one_native_session(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("CITTAMIND_DATA_DIR", str(tmp_path))
     monkeypatch.setenv("CITTAMIND_LOCAL_RUNTIME_PATH", str(PROJECT_DIR / "vendor"))
@@ -73,6 +79,44 @@ def test_chat_stream_persists_one_native_session(monkeypatch, tmp_path) -> None:
             assert complete is not None and complete["answer"] == token_text
             restored = (await client.get(f"/api/conversations/{created['id']}")).json()
             assert [message["content"] for message in restored["messages"]] == ["你好", token_text]
+
+    asyncio.run(scenario())
+
+
+def test_chat_stream_failure_keeps_visible_turn(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("CITTAMIND_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("CITTAMIND_LOCAL_RUNTIME_PATH", str(PROJECT_DIR / "vendor"))
+    monkeypatch.setenv("CITTAMIND_ENGINE_API_KEY", "test-key")
+    monkeypatch.setenv("CITTAMIND_ENGINE_BASE_URL", "https://example.invalid/v1")
+    monkeypatch.setenv("CITTAMIND_ENGINE_DEFAULT_MODEL", "test-model")
+    monkeypatch.setenv("CITTAMIND_ENABLE_LIVE_ENGINE", "true")
+    get_settings.cache_clear()
+    get_conversation_store.cache_clear()
+
+    from backend.app.main import app
+
+    store = get_conversation_store()
+    store._modules.engine.Engine = FailingEngine
+
+    async def scenario() -> None:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            login = await client.post("/api/auth/login", json={"username": "meta123", "password": "meta123"})
+            assert login.status_code == 200
+            created = (await client.post("/api/conversations", json={"title": "新对话"})).json()
+            response = await client.post(
+                "/api/chat/stream",
+                json={"message": "生成一张小猫玩耍的视频", "session_id": created["id"], "attachments": []},
+            )
+
+            assert response.status_code == 200
+            assert "event: error" in response.text
+            assert "智能服务暂时不可用，请稍后重试。" in response.text
+            restored = (await client.get(f"/api/conversations/{created['id']}")).json()
+            assert [message["content"] for message in restored["messages"]] == [
+                "生成一张小猫玩耍的视频",
+                "智能服务暂时不可用，请稍后重试。",
+            ]
 
     asyncio.run(scenario())
 

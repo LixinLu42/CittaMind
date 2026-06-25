@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Awaitable, Callable
 from queue import Empty, Queue
 from threading import Thread
@@ -11,12 +12,16 @@ from backend.app.agent_runtime.session import resolve_session
 from backend.app.agent_runtime.tool_router import ToolRouter
 from backend.app.async_artifacts import async_artifact_monitor
 from backend.app.config import Settings
-from backend.app.schemas import Attachment, ChatRequest, ChatResponse, ThinkingMode, ToolTrace
+from backend.app.schemas import Attachment, ChatRequest, ChatResponse, ConversationMessage, ThinkingMode, ToolTrace
 from backend.app.storage import get_conversation_store, task_store
 from backend.app.usage import UsageLimitError, UsageTracker
 
 
 ProgressCallback = Callable[[str, dict[str, object]], Awaitable[None]]
+_PUBLIC_RUNTIME_ERROR = "智能服务暂时不可用，请稍后重试。"
+logger = logging.getLogger(__name__)
+
+
 class AgentRuntime:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -45,12 +50,23 @@ class AgentRuntime:
             await progress("status", {"stage": "executing", "status": "running"})
 
         usage_tracker = UsageTracker(self.settings)
-        reservation = usage_tracker.reserve(
-            request=request,
-            conversation_messages=conversation.messages,
-            session_id=session.id,
-            task_id=task_id,
-        )
+        try:
+            reservation = usage_tracker.reserve(
+                request=request,
+                conversation_messages=conversation.messages,
+                session_id=session.id,
+                task_id=task_id,
+            )
+        except UsageLimitError as exc:
+            self._persist_failed_turn(
+                session_id=session.id,
+                project_id=session.project_id,
+                message=request.message,
+                attachments=request.attachments,
+                task_id=task_id,
+                public_error=exc.public_message,
+            )
+            raise
 
         if progress:
             await progress("status", {"stage": "responding", "status": "running"})
@@ -66,12 +82,28 @@ class AgentRuntime:
                 task_id=task_id,
                 progress=progress,
             )
-        except UsageLimitError:
+        except UsageLimitError as exc:
             usage_tracker.release(reservation)
+            self._persist_failed_turn(
+                session_id=session.id,
+                project_id=session.project_id,
+                message=request.message,
+                attachments=request.attachments,
+                task_id=task_id,
+                public_error=exc.public_message,
+            )
             raise
         except Exception as exc:
             usage_tracker.release(reservation)
-            raise RuntimeError("智能服务暂时不可用，请稍后重试。") from exc
+            self._persist_failed_turn(
+                session_id=session.id,
+                project_id=session.project_id,
+                message=request.message,
+                attachments=request.attachments,
+                task_id=task_id,
+                public_error=_PUBLIC_RUNTIME_ERROR,
+            )
+            raise RuntimeError(_PUBLIC_RUNTIME_ERROR) from exc
 
         answer = str(engine_result["answer"])
         engine_trace = self.tools.trace(
@@ -171,3 +203,49 @@ class AgentRuntime:
         if error:
             raise error[0]
         return result
+
+    def _persist_failed_turn(
+        self,
+        *,
+        session_id: str,
+        project_id: str | None,
+        message: str,
+        attachments: list[Attachment],
+        task_id: str,
+        public_error: str,
+    ) -> None:
+        try:
+            conversation = self.conversations.ensure(session_id, project_id)
+            if _already_persisted_failure(conversation.messages, message, task_id, public_error):
+                return
+            self.conversations.append(
+                session_id,
+                ConversationMessage(role="user", content=message, attachments=attachments),
+                project_id,
+            )
+            self.conversations.append(
+                session_id,
+                ConversationMessage(role="agent", content=public_error, task_id=task_id),
+                project_id,
+            )
+        except Exception:
+            logger.exception("Failed to persist failed chat turn session_id=%s task_id=%s", session_id, task_id)
+
+
+def _already_persisted_failure(
+    messages: list[ConversationMessage],
+    message: str,
+    task_id: str,
+    public_error: str,
+) -> bool:
+    if len(messages) < 2:
+        return False
+    user_message = messages[-2]
+    agent_message = messages[-1]
+    return (
+        user_message.role == "user"
+        and user_message.content == message
+        and agent_message.role == "agent"
+        and agent_message.content == public_error
+        and agent_message.task_id == task_id
+    )
