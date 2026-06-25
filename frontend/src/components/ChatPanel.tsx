@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from "react";
 import {
   Bot,
   Check,
@@ -38,6 +38,16 @@ import {
 import type { AppCopy, Locale } from "../lib/i18n";
 
 type PendingAttachment = { id: string; file: File; preview?: string };
+type PendingRun = {
+  sessionId: string;
+  previousMessageCount: number;
+  startedAt: number;
+  agentEntryId?: string;
+};
+
+const PENDING_RUN_KEY = "cittamind:pending-run";
+const PENDING_RUN_MAX_AGE_MS = 30 * 60 * 1000;
+const RECOVERY_SYNC_MIN_INTERVAL_MS = 2500;
 
 const createLocalId = () => {
   if (typeof globalThis.crypto?.randomUUID === "function") {
@@ -74,6 +84,49 @@ const optimisticMessage = (
   attachments,
   artifacts
 });
+
+const hasAssistantOutput = (message: ConversationMessage | undefined) => Boolean(
+  message?.role === "agent" && (message.content || message.artifacts?.length)
+);
+
+const conversationHasRecoveredAssistant = (conversation: Conversation | null, pendingRun: PendingRun | null) => {
+  if (!conversation || !pendingRun || conversation.id !== pendingRun.sessionId) return false;
+  const startIndex = Math.max(0, Math.min(pendingRun.previousMessageCount, conversation.messages.length));
+  return conversation.messages.slice(startIndex).some((message) => hasAssistantOutput(message));
+};
+
+const readStoredPendingRun = (): PendingRun | null => {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(PENDING_RUN_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PendingRun>;
+    if (!parsed.sessionId || typeof parsed.startedAt !== "number" || typeof parsed.previousMessageCount !== "number") return null;
+    if (Date.now() - parsed.startedAt > PENDING_RUN_MAX_AGE_MS) {
+      window.sessionStorage.removeItem(PENDING_RUN_KEY);
+      return null;
+    }
+    return {
+      sessionId: parsed.sessionId,
+      previousMessageCount: parsed.previousMessageCount,
+      startedAt: parsed.startedAt,
+      agentEntryId: parsed.agentEntryId
+    };
+  } catch {
+    window.sessionStorage.removeItem(PENDING_RUN_KEY);
+    return null;
+  }
+};
+
+const storePendingRun = (pendingRun: PendingRun) => {
+  if (typeof window === "undefined") return;
+  window.sessionStorage.setItem(PENDING_RUN_KEY, JSON.stringify(pendingRun));
+};
+
+const clearStoredPendingRun = () => {
+  if (typeof window === "undefined") return;
+  window.sessionStorage.removeItem(PENDING_RUN_KEY);
+};
 
 function AttachmentCards({ attachments }: { attachments: Attachment[] }) {
   if (!attachments.length) return null;
@@ -142,6 +195,9 @@ function formatMessageTime(value: string, locale: Locale): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
   return new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
   }).format(date);
@@ -194,9 +250,103 @@ export function ChatPanel({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const conversationRef = useRef<HTMLDivElement | null>(null);
   const thinkingMenuRef = useRef<HTMLDivElement | null>(null);
+  const loadingRef = useRef(false);
+  const pendingRunRef = useRef<PendingRun | null>(null);
+  const lastRecoverySyncAtRef = useRef(0);
+  const onConversationUpdatedRef = useRef(onConversationUpdated);
   const zh = locale === "zh";
 
-  useEffect(() => setMessages(conversation?.messages ?? []), [conversation?.id, conversation?.updated_at]);
+  const clearPendingRun = useCallback((sessionId?: string) => {
+    if (!sessionId || pendingRunRef.current?.sessionId === sessionId) pendingRunRef.current = null;
+    clearStoredPendingRun();
+  }, []);
+
+  const applySyncedConversation = useCallback((synced: Conversation | null) => {
+    if (!synced) return false;
+    const recovered = conversationHasRecoveredAssistant(synced, pendingRunRef.current);
+    if (!loadingRef.current || recovered) setMessages(synced.messages);
+    if (recovered) {
+      clearPendingRun(synced.id);
+      setLoading(false);
+      onStage(null);
+      abortRef.current?.abort();
+    }
+    return recovered;
+  }, [clearPendingRun, onStage]);
+
+  const refreshConversationState = useCallback(async (
+    sessionId: string,
+    options: { force?: boolean; replaceMessages?: boolean } = {}
+  ) => {
+    const now = Date.now();
+    if (!options.force && now - lastRecoverySyncAtRef.current < RECOVERY_SYNC_MIN_INTERVAL_MS) {
+      return { synced: null, recovered: false };
+    }
+    lastRecoverySyncAtRef.current = now;
+    const synced = await onConversationUpdatedRef.current(sessionId);
+    const recovered = applySyncedConversation(synced);
+    if (options.replaceMessages && synced) setMessages(synced.messages);
+    return { synced, recovered };
+  }, [applySyncedConversation]);
+
+  const recoverActiveConversation = useCallback((force = false) => {
+    if (!conversation?.id) return Promise.resolve({ synced: null, recovered: false });
+    return refreshConversationState(conversation.id, { force });
+  }, [conversation?.id, refreshConversationState]);
+
+  useEffect(() => {
+    onConversationUpdatedRef.current = onConversationUpdated;
+  }, [onConversationUpdated]);
+
+  useEffect(() => {
+    loadingRef.current = loading;
+  }, [loading]);
+
+  useEffect(() => {
+    if (!conversation) {
+      setMessages([]);
+      return;
+    }
+
+    const pendingRun = pendingRunRef.current;
+    if (loadingRef.current && pendingRun?.sessionId === conversation.id) {
+      applySyncedConversation(conversation);
+      return;
+    }
+    setMessages(conversation.messages);
+  }, [conversation, applySyncedConversation]);
+
+  useEffect(() => {
+    if (!conversation?.id) return;
+    const storedPendingRun = readStoredPendingRun();
+    if (!storedPendingRun || storedPendingRun.sessionId !== conversation.id) return;
+    pendingRunRef.current = storedPendingRun;
+    void refreshConversationState(conversation.id, { force: true, replaceMessages: !loadingRef.current }).catch(() => undefined);
+  }, [conversation?.id, refreshConversationState]);
+
+  useEffect(() => {
+    if (!conversation?.id) return;
+    const hasRecoverableRun = () => (
+      loadingRef.current || pendingRunRef.current?.sessionId === conversation.id
+    );
+    const recoverIfVisible = (force = false) => {
+      if (document.visibilityState === "hidden" || !hasRecoverableRun()) return;
+      void recoverActiveConversation(force).catch(() => undefined);
+    };
+    const recoverOnVisible = () => recoverIfVisible(true);
+    const interval = window.setInterval(() => recoverIfVisible(false), 3500);
+
+    document.addEventListener("visibilitychange", recoverOnVisible);
+    window.addEventListener("focus", recoverOnVisible);
+    window.addEventListener("online", recoverOnVisible);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", recoverOnVisible);
+      window.removeEventListener("focus", recoverOnVisible);
+      window.removeEventListener("online", recoverOnVisible);
+    };
+  }, [conversation?.id, recoverActiveConversation]);
+
   useEffect(() => {
     const saved = window.localStorage.getItem("cittamind:thinking-mode");
     if (saved === "fast" || saved === "auto" || saved === "deep") setThinkingMode(saved);
@@ -267,15 +417,14 @@ export function ChatPanel({
     abortRef.current = controller;
     let activeConversation: Conversation | null = null;
     let previousMessageCount = 0;
+    let requestCompleted = false;
+    let requestRecovered = false;
     const syncConversation = async () => {
       if (!activeConversation) return null;
-      return onConversationUpdated(activeConversation.id);
+      const result = await refreshConversationState(activeConversation.id, { force: true });
+      requestRecovered = result.recovered;
+      return result.synced;
     };
-    const hasRecoveredAssistant = (synced: Conversation | null) => Boolean(
-      synced?.messages.slice(previousMessageCount).some((item) =>
-        item.role === "agent" && Boolean(item.content || item.artifacts?.length)
-      )
-    );
 
     try {
       activeConversation = conversation ?? await onEnsureConversation();
@@ -288,6 +437,14 @@ export function ChatPanel({
       const prompt = trimmed || (zh ? "请分析附件内容。" : "Please analyze the attachments.");
       const userEntry = optimisticMessage("user", prompt, attachments);
       const agentEntry = optimisticMessage("agent", "");
+      const pendingRun: PendingRun = {
+        sessionId: activeConversation.id,
+        previousMessageCount,
+        startedAt: Date.now(),
+        agentEntryId: agentEntry.id
+      };
+      pendingRunRef.current = pendingRun;
+      storePendingRun(pendingRun);
       setMessages((current) => [...current, userEntry, agentEntry]);
 
       const streamTraces: ToolTrace[] = [];
@@ -317,7 +474,14 @@ export function ChatPanel({
         controller.signal
       );
 
-      await syncConversation();
+      requestCompleted = true;
+      clearPendingRun(activeConversation.id);
+      try {
+        const synced = await onConversationUpdatedRef.current(activeConversation.id);
+        if (synced) setMessages(synced.messages);
+      } catch {
+        // The streamed answer is already visible; a failed post-sync should not turn it into an error bubble.
+      }
     } catch (error) {
       if ((error as Error).name !== "AbortError") {
         let synced: Conversation | null = null;
@@ -327,7 +491,7 @@ export function ChatPanel({
           synced = null;
         }
 
-        if (!hasRecoveredAssistant(synced)) {
+        if (!requestRecovered && !conversationHasRecoveredAssistant(synced, pendingRunRef.current)) {
           const errorMessage = error instanceof Error ? error.message : "";
           const quotaLimited = /额度|quota/i.test(errorMessage);
           const content = quotaLimited ? errorMessage : `${copy.chat.backendDown}\n\n${errorMessage}`.trim();
@@ -337,6 +501,7 @@ export function ChatPanel({
         }
       }
     } finally {
+      if (!requestCompleted && !requestRecovered && activeConversation) clearPendingRun(activeConversation.id);
       abortRef.current = null;
       setLoading(false);
       onStage(null);
@@ -390,19 +555,21 @@ export function ChatPanel({
             {messages.map((item, index) => (
               <article className={`chat-message ${item.role}`} key={item.id}>
                 {item.role === "agent" ? <span className="message-avatar" aria-hidden="true"><Sparkles size={16} /></span> : null}
-                <div className="message-body">
-                  <AttachmentCards attachments={item.attachments ?? []} />
-                  {item.content ? <MarkdownContent content={item.content} /> : loading && item.role === "agent" ? <div className="loading-message"><LoaderCircle size={17} />{copy.chat.running}</div> : null}
-                  <ArtifactCards artifacts={item.artifacts ?? []} />
+                <div className="message-stack">
                   <time className="message-time" dateTime={item.created_at} title={formatMessageTitle(item.created_at, locale)}>
                     {formatMessageTime(item.created_at, locale)}
                   </time>
-                  {item.role === "agent" && item.content ? (
-                    <div className="message-actions">
-                      <button type="button" onClick={() => void navigator.clipboard.writeText(item.content)} title={zh ? "复制" : "Copy"}><Clipboard size={14} /></button>
-                      {index === messages.length - 1 && lastUserMessage ? <button type="button" onClick={() => void send(lastUserMessage.content)} title={zh ? "重新生成" : "Regenerate"}><RefreshCcw size={14} /></button> : null}
-                    </div>
-                  ) : null}
+                  <div className="message-body">
+                    <AttachmentCards attachments={item.attachments ?? []} />
+                    {item.content ? <MarkdownContent content={item.content} /> : loading && item.role === "agent" ? <div className="loading-message"><LoaderCircle size={17} />{copy.chat.running}</div> : null}
+                    <ArtifactCards artifacts={item.artifacts ?? []} />
+                    {item.role === "agent" && item.content ? (
+                      <div className="message-actions">
+                        <button type="button" onClick={() => void navigator.clipboard.writeText(item.content)} title={zh ? "复制" : "Copy"}><Clipboard size={14} /></button>
+                        {index === messages.length - 1 && lastUserMessage ? <button type="button" onClick={() => void send(lastUserMessage.content)} title={zh ? "重新生成" : "Regenerate"}><RefreshCcw size={14} /></button> : null}
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
               </article>
             ))}
