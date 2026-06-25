@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from backend.app.adapters.engineering_runtime.cc_mini_bridge import load_cc_mini
 from backend.app.adapters.engineering_runtime.token_plan_tools import build_capability_tools
+from backend.app.async_artifacts import AsyncArtifactTask, build_async_artifact_task
 from backend.app.config import PROJECT_DIR, Settings
 from backend.app.public_output import PublicStreamSanitizer, remove_artifact_links, sanitize_public_text
 from backend.app.schemas import Artifact, Attachment, CapabilityId, ConversationMessage, ThinkingMode, ToolTrace
@@ -93,6 +94,7 @@ class EngineeringRuntimeClient:
                 truncated = False
                 tool_traces: list[ToolTrace] = []
                 artifacts: list[Artifact] = []
+                async_tasks: list[AsyncArtifactTask] = []
                 tool_started_at: dict[str, float] = {}
                 usage_totals: dict[str, int] = {}
                 for event in engine.submit(user_content):
@@ -125,6 +127,17 @@ class EngineeringRuntimeClient:
                         if new_artifacts:
                             artifacts.extend(new_artifacts)
                             assistant_metadata["artifacts"] = [item.model_dump(mode="json") for item in artifacts]
+                        async_task = build_async_artifact_task(
+                            name,
+                            content,
+                            session_id=session_id,
+                            project_id=project_id,
+                            parent_task_id=task_id,
+                            prompt=message,
+                            existing=async_tasks,
+                        )
+                        if async_task is not None:
+                            async_tasks.append(async_task)
                         trace = ToolTrace(
                             id=f"trace_{uuid4().hex[:10]}",
                             tool=name,
@@ -180,6 +193,7 @@ class EngineeringRuntimeClient:
             "history_messages": len(history),
             "tool_traces": tool_traces,
             "artifacts": artifacts,
+            "async_tasks": async_tasks,
             "truncated": truncated,
             "usage": usage_totals,
         }
@@ -213,7 +227,7 @@ Use the complete conversation context to maintain continuity across turns. Reply
 def _capability_policy(capability_id: CapabilityId | None) -> str:
     if capability_id == "chat" or capability_id is None:
         return """# Current Mode
-The user selected intelligent chat. Handle the request directly and use the appropriate available tool when the user asks for images, video, speech, music, web research, image understanding, or downloadable code/file artifacts. Do not tell the user to switch modes when the requested capability is available. Do not include raw artifact URLs or provider links."""
+The user selected intelligent chat. Handle the request directly and use the appropriate available tool when the user asks for images, video, speech, music, web research, image understanding, or downloadable code/file artifacts. For generation requests, do not ask for optional preferences; use sensible defaults when the user did not specify style, duration, voice, format, or resolution. If an asynchronous generation task is created, do not ask whether to query it later; CittaMind monitors the task and attaches the result automatically. Do not tell the user to switch modes when the requested capability is available. Do not include raw artifact URLs or provider links."""
     if capability_id == "coding_agent":
         return """# Current Mode
 The user selected coding support. Focus on code explanation, implementation, debugging, and complete runnable examples. Prefer concise structure around code. When the user asks to make code into a file, provide a complete fenced code block so CittaMind can attach it as a downloadable file artifact. Do not call media generation tools."""
@@ -225,16 +239,16 @@ The user selected project automation. Help plan and execute work in text. Be exp
 The user selected image understanding. Use understand_image when visual input is present or an image URL is provided. If no image is present, ask for the image. Never reveal tool implementation details."""
     if capability_id == "image_generation":
         return """# Current Mode
-The user selected image generation. Call generate_image for image, illustration, visual concept, poster, or asset requests. After generation succeeds, summarize briefly; do not include raw artifact URLs or provider links."""
+The user selected image generation. Call generate_image for image, illustration, visual concept, poster, or asset requests. Use sensible defaults instead of asking for optional style or ratio preferences. After generation succeeds, summarize briefly; do not include raw artifact URLs or provider links."""
     if capability_id == "video_generation":
         return """# Current Mode
-The user selected video generation. Call create_video for new video requests, or query_video when the user provides a task id and asks for status. Explain that video generation can be asynchronous. Do not include raw artifact URLs or provider links."""
+The user selected video generation. Call create_video for new video requests, or query_video when the user provides a task id and asks for status. Use sensible defaults instead of asking for optional style, duration, or resolution preferences. Video generation is asynchronous: after create_video returns a task id, do not ask the user whether to query later; CittaMind monitors the task and attaches the generated video automatically. Do not include raw artifact URLs or provider links."""
     if capability_id == "speech":
         return """# Current Mode
-The user selected speech synthesis. Call synthesize_speech for narration, voiceover, read-aloud audio, or spoken content. Do not include raw artifact URLs or provider links."""
+The user selected speech synthesis. Call synthesize_speech for narration, voiceover, read-aloud audio, or spoken content. Use sensible defaults instead of asking for optional voice or format preferences. Do not include raw artifact URLs or provider links."""
     if capability_id == "music":
         return """# Current Mode
-The user selected music generation. Call generate_music for song, soundtrack, jingle, or background music requests. Do not include raw artifact URLs or provider links."""
+The user selected music generation. Call generate_music for song, soundtrack, jingle, or background music requests. Use sensible defaults instead of asking for optional genre, format, or vocal preferences unless the user explicitly asks to choose. Do not include raw artifact URLs or provider links."""
     if capability_id == "web_research":
         return """# Current Mode
 The user selected web research. Call web_search for current, source-backed, or research requests, and summarize concise source snippets from the returned results."""
@@ -244,10 +258,10 @@ The user selected web research. Call web_search for current, source-backed, or r
 def _capability_hint(capability_id: CapabilityId) -> str:
     hints = {
         "vision": "The user selected image understanding. If an image is present, answer the visual question using available visual context; if an image URL is provided, use understand_image.",
-        "image_generation": "The user selected image generation. Call generate_image unless the user is only asking a general question about image prompts.",
-        "video_generation": "The user selected video generation. Call create_video for a new video request, or query_video if the user provides a task id and asks for status.",
-        "speech": "The user selected speech synthesis. Call synthesize_speech for narration, voiceover, or read-aloud requests.",
-        "music": "The user selected music generation. Call generate_music for song, soundtrack, jingle, or background music requests.",
+        "image_generation": "The user selected image generation. Call generate_image unless the user is only asking a general question about image prompts. Use defaults for optional preferences.",
+        "video_generation": "The user selected video generation. Call create_video for a new video request, or query_video if the user provides a task id and asks for status. Use defaults for optional preferences; CittaMind monitors async tasks automatically.",
+        "speech": "The user selected speech synthesis. Call synthesize_speech for narration, voiceover, or read-aloud requests. Use defaults for optional preferences.",
+        "music": "The user selected music generation. Call generate_music for song, soundtrack, jingle, or background music requests. Use defaults for optional preferences.",
         "web_research": "The user selected web research. Call web_search and cite concise source snippets from the returned results.",
         "coding_agent": "The user selected coding support. Help with code directly unless current/source-backed information is needed.",
         "project_automation": "The user selected project automation. Help plan and execute through the available CittaMind capabilities.",

@@ -9,6 +9,7 @@ from uuid import uuid4
 from backend.app.adapters.engineering_runtime.client import EngineeringRuntimeClient
 from backend.app.agent_runtime.session import resolve_session
 from backend.app.agent_runtime.tool_router import ToolRouter
+from backend.app.async_artifacts import async_artifact_monitor
 from backend.app.config import Settings
 from backend.app.schemas import Attachment, ChatRequest, ChatResponse, ThinkingMode, ToolTrace
 from backend.app.storage import get_conversation_store, task_store
@@ -98,6 +99,11 @@ class AgentRuntime:
             engine_result=engine_result,
             answer=answer,
             traces=traces,
+        )
+        async_artifact_monitor.schedule(
+            list(engine_result.get("async_tasks", [])),
+            self.conversations,
+            self.settings,
         )
 
         return ChatResponse(

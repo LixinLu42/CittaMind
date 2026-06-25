@@ -79,6 +79,38 @@ class ToolEngine(FakeEngine):
         })
 
 
+class AsyncVideoToolEngine(FakeEngine):
+    def submit(self, user_input):
+        self._session_store.append_message({"role": "user", "content": user_input})
+        self._session_store.append_message({
+            "role": "assistant",
+            "content": [{"type": "tool_use", "id": "tool_1", "name": "create_video", "input": {"prompt": "running dog"}}],
+        })
+        result = SimpleNamespace(
+            content=json.dumps(
+                {
+                    "ok": True,
+                    "capability": "video_generation",
+                    "text": "Video generation task created.",
+                    "task_id": "video-task-123",
+                }
+            ),
+            is_error=False,
+        )
+        yield ("tool_executing", "create_video", {"prompt": "running dog"}, "Creating video")
+        yield ("tool_result", "create_video", {"prompt": "running dog"}, result)
+        self._session_store.append_message({
+            "role": "user",
+            "content": [{"type": "tool_result", "tool_use_id": "tool_1", "content": result.content, "is_error": False}],
+        })
+        self._last = "视频生成任务已创建，我会自动展示完成结果。"
+        yield ("text", self._last)
+        self._session_store.append_message({
+            "role": "assistant",
+            "content": [{"type": "text", "text": self._last}],
+        })
+
+
 class TruncatedEngine(FakeEngine):
     def submit(self, user_input):
         self._session_store.append_message({"role": "user", "content": user_input})
@@ -207,6 +239,39 @@ def test_tool_artifacts_are_returned_and_persisted_on_final_message(tmp_path: Pa
     assert [message.content for message in restored.messages] == ["生成图片", result["answer"]]
     assert "https://example.com/cat.png" not in restored.messages[1].content
     assert restored.messages[1].artifacts[0].url == "https://example.com/cat.png"
+
+
+def test_async_video_task_is_extracted_from_tool_result(tmp_path: Path) -> None:
+    settings = Settings(
+        engine_api_key="test-key",
+        engine_base_url="https://example.invalid/v1",
+        engine_default_model="test-model",
+        live_engine_enabled=True,
+        local_runtime_path=PROJECT_DIR / "vendor",
+        data_dir=tmp_path,
+    )
+    conversations = ConversationStore(settings)
+    session = conversations.create()
+    client = EngineeringRuntimeClient(settings, conversations)
+    client._modules.engine.Engine = AsyncVideoToolEngine
+
+    result = client.run_conversation(
+        session_id=session.id,
+        project_id="project-video",
+        message="生成一张狗子奔跑的视频",
+        attachments=[],
+        capability_id="video_generation",
+        task_id="task-video",
+    )
+
+    assert result["artifacts"] == []
+    assert len(result["async_tasks"]) == 1
+    pending = result["async_tasks"][0]
+    assert pending.kind == "video_generation"
+    assert pending.provider_task_id == "video-task-123"
+    assert pending.session_id == session.id
+    assert pending.project_id == "project-video"
+    assert pending.parent_task_id == "task-video"
 
 
 def test_truncated_response_is_marked_and_explained(tmp_path: Path) -> None:

@@ -213,6 +213,21 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
+    if (authStatus !== "authenticated") return;
+    let refreshing = false;
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "hidden" || refreshing) return;
+      const sessionId = conversationIdRef.current;
+      if (!sessionId) return;
+      refreshing = true;
+      refreshActiveConversationRef.current(sessionId)
+        .catch(() => undefined)
+        .finally(() => { refreshing = false; });
+    }, 15000);
+    return () => window.clearInterval(interval);
+  }, [authStatus]);
+
+  useEffect(() => {
     let mounted = true;
     const savedLocale = window.localStorage.getItem("cittamind:locale");
     if (savedLocale === "zh" || savedLocale === "en") setLocale(savedLocale);

@@ -1,20 +1,32 @@
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from backend.app.auth import AUTH_COOKIE_NAME, verify_session_token
+from backend.app.async_artifacts import recover_pending_async_artifacts
 from backend.app.config import get_settings
 from backend.app.routes import attachments, auth, capabilities, chat, conversations, generated, health, tasks, usage
+from backend.app.storage import get_conversation_store
 
 
 settings = get_settings()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    recover_pending_async_artifacts(get_conversation_store(), settings)
+    yield
+
 
 app = FastAPI(
     title="CittaMind API",
     version="0.1.0",
     description="Local MVP backend for CittaMind capability orchestration.",
+    lifespan=lifespan,
 )
 app.state.settings = settings
 
