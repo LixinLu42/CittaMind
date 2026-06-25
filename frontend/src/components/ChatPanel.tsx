@@ -138,6 +138,28 @@ function ArtifactCard({ artifact }: { artifact: Artifact }) {
   );
 }
 
+function formatMessageTime(value: string, locale: Locale): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+function formatMessageTitle(value: string, locale: Locale): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).format(date);
+}
+
 export function ChatPanel({
   locale,
   copy,
@@ -372,6 +394,9 @@ export function ChatPanel({
                   <AttachmentCards attachments={item.attachments ?? []} />
                   {item.content ? <MarkdownContent content={item.content} /> : loading && item.role === "agent" ? <div className="loading-message"><LoaderCircle size={17} />{copy.chat.running}</div> : null}
                   <ArtifactCards artifacts={item.artifacts ?? []} />
+                  <time className="message-time" dateTime={item.created_at} title={formatMessageTitle(item.created_at, locale)}>
+                    {formatMessageTime(item.created_at, locale)}
+                  </time>
                   {item.role === "agent" && item.content ? (
                     <div className="message-actions">
                       <button type="button" onClick={() => void navigator.clipboard.writeText(item.content)} title={zh ? "复制" : "Copy"}><Clipboard size={14} /></button>
