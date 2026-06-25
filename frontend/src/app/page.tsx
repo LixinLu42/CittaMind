@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { CheckCircle2, Gauge, Globe2, Layers3, LoaderCircle, PanelLeft, PanelRight, WifiOff } from "lucide-react";
+import { CheckCircle2, Gauge, Globe2, LoaderCircle, PanelLeft, PanelRight, Sparkles, WifiOff } from "lucide-react";
 import { ChatPanel } from "../components/ChatPanel";
 import { ConversationSidebar } from "../components/ConversationSidebar";
 import { InspectorPanel } from "../components/InspectorPanel";
@@ -270,7 +270,7 @@ export default function Home() {
           </div>
         </div>
         <section className="auth-panel" aria-label={t.auth.title}>
-          <span className="brand-symbol"><Layers3 size={18} /></span>
+          <span className="brand-symbol"><Sparkles size={18} /></span>
           <h1>{t.auth.title}</h1>
           <p>{t.auth.description}</p>
           {authStatus === "checking" ? (
@@ -299,7 +299,7 @@ export default function Home() {
   return (
     <main className="app-shell">
       <header className="app-header">
-        <div className="brand"><span className="brand-symbol"><Layers3 size={18} /></span><strong>CittaMind</strong></div>
+        <div className="brand"><span className="brand-symbol"><Sparkles size={18} /></span><strong>CittaMind</strong></div>
         <div className="header-conversation">
           <button className="mobile-panel-button" onClick={() => setSidebarOpen(true)} aria-label={locale === "zh" ? "打开会话" : "Open conversations"}><PanelLeft size={18} /></button>
           <div><small>{locale === "zh" ? "当前对话" : "Current conversation"}</small><strong>{conversation?.title ?? (locale === "zh" ? "新对话" : "New conversation")}</strong></div>

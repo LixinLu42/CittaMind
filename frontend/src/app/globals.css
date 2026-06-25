@@ -53,7 +53,7 @@ a { color: inherit; }
   background: rgba(255, 255, 255, 0.97);
 }
 .brand { display: flex; align-items: center; gap: 10px; height: 100%; padding: 0 18px; border-right: 1px solid var(--line); }
-.brand-symbol { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 12px; background: var(--text); color: white; }
+.brand-symbol { display: grid; width: 34px; height: 34px; place-items: center; border-radius: var(--radius-pill); background: var(--text); color: white; }
 .brand strong { font-size: 1rem; letter-spacing: -0.01em; }
 .header-conversation { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 22px; }
 .header-conversation div { display: grid; min-width: 0; }
